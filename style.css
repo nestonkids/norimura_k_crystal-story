@@ -399,3 +399,13 @@ body.touch .help {
 #window.full #choices .answer-input {
   width: auto;
 }
+
+/* 墨絵(掛け軸) */
+.painting {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 55vh;
+  margin: 0 auto;
+}

@@ -402,6 +402,9 @@ function finishStep() {
     startRandomBattle();
   } else if (window.GAME_MODE && window.GAME_MODE.onStep()) {
     // 戦国武将モードでは、ときどき戦が起きる
+    game.walked = (game.walked || 0) + 1;
+  } else if (checkEvent()) {
+    // 歩いていると、ときどき何かが起きる
   } else if (heldDirection) {
     move(heldDirection);
   } else {
@@ -573,6 +576,13 @@ function openMenu() {
     { label: "記録する", action: function () { saveGame(); say("冒険を記録しました。\n(ふだんも自動で記録されているよ)"); } },
     { label: "タイトルへ", action: confirmTitle }
   ];
+  // 「記録する」の前に、墨絵ずかんを入れる
+  options.splice(options.findIndex(function (o) { return o.label === "記録する"; }), 0, { label: "墨絵ずかん", action: showPaintings }, { label: "どうぶつ小屋", action: openRanch },
+    { label: "お楽しみ広場", action: function () { openPlaza(); } });
+  // ミッションと称号は、上のほうに出す
+  const ready = myMissions().some(missionReady);
+  options.splice(1, 0, { label: ready ? "★ミッション" : "ミッション", action: function () { showMissions(); } }, { label: "称号", action: showTitles });
+  if (storyCleared()) options.splice(3, 0, { label: "次の周へ", action: askNextRound });
   if (typeof homeUnlocked === "function" && homeUnlocked()) options.splice(1, 0, { label: "おうちに帰る", action: enterHome });
   // 戦国武将モードには、おねがいと名前の変更がない
   if (window.GAME_MODE) {
@@ -840,7 +850,7 @@ function updateStatus() {
   if (game.map === 0) goal = "準備ができたら東(右)へ";
   else if (isBossCleared(game.map)) goal = game.map === MAPS.length - 1 ? "すべてを取りもどした！　ちょうせんのとうへ" : "東(右)の出口へ進もう";
 
-  status.textContent = MAPS[game.map].name + "　お金 " + game.gold + "G　かけら " + crystalCount() + "/5\n目的：" + goal;
+  status.textContent = (game.round ? "【" + (game.round + 1) + "周目】" : "") + MAPS[game.map].name + "　お金 " + game.gold + "G　かけら " + crystalCount() + "/5\n目的：" + goal;
 }
 
 // 毎フレーム呼ばれて、画面をえがきなおす
@@ -849,6 +859,10 @@ function frame(time) {
     drawTitle(ctx, time);
   } else if (battle) {
     drawBattleScreen(time);
+  } else if (typeof plaza !== "undefined" && plaza) {
+    drawPlazaScreen(time);
+  } else if (typeof ranch !== "undefined" && ranch) {
+    drawRanch(time);
   } else if (typeof diving !== "undefined" && diving) {
     drawDiveScreen(time);
   } else if (typeof fishing !== "undefined" && fishing) {
@@ -983,6 +997,8 @@ function showTitle() {
   home = null;
   if (typeof war !== "undefined") war = null;
   if (typeof diving !== "undefined") diving = null;
+  if (typeof ranch !== "undefined") ranch = false;
+  if (typeof plaza !== "undefined") plaza = null;
   game = null;
   walk = null;
   applyNames();

@@ -24,6 +24,7 @@ function drawFishingScreen(time) {
   if (fishing.shake > now) ctx.translate(Math.random() * 8 - 4, Math.random() * 8 - 4);
 
   drawFishingBackground(map, time);
+  drawManyFish(time);
   const fish = fishPosition(time, now);
   drawAngler(now);
   drawFishingLine(fish, time, now);
@@ -36,6 +37,33 @@ function drawFishingScreen(time) {
   if (fishing.phase === "fight") drawFishingGauges(now);
 
   ctx.restore();
+}
+
+// 水の中を泳ぐ、たくさんのさかな(遠くにいるので、うすくえがく)
+const MANY_FISH = 14;
+
+function drawManyFish(time) {
+  const kinds = FISH_BY_MAP[game.map] || FISH_BY_MAP[0];  // 念のため
+  for (let i = 0; i < MANY_FISH; i++) {
+    const name = kinds[i % kinds.length].name;
+    const toRight = i % 2 === 0;
+    const speed = 0.02 + noise(i, 4, 1) * 0.035;
+    // 画面の端まで行ったら、反対側からまた出てくる
+    const along = (time * speed + noise(i, 2, 5) * 600) % (VIEW_W + 80) - 40;
+    const x = toRight ? along : VIEW_W - along;
+    const y = WATER_Y + 30 + (i * 37) % 190 + Math.sin(time / 500 + i) * 6;
+    ctx.save();
+    ctx.translate(x, y);
+    if (toRight) ctx.scale(-1, 1);  // 絵は左向きなので、裏返す
+    drawFish(name, 0, 0, 24 + noise(i, 7, 3) * 18, "normal", time + i * 300, 0.55, 0);
+    ctx.restore();
+  }
+  // 群れがいっしょに取れたときは、手前にならべる
+  if (fishing.phase === "caught" && fishing.school) {
+    fishing.school.forEach(function (name, i) {
+      drawFish(name, 90 + i * 100, 300 + Math.sin(time / 200 + i) * 6, 56, "normal", time, 1, 0);
+    });
+  }
 }
 
 // 空・遠くの山・水中
@@ -209,7 +237,8 @@ function shinyColor(name) {
 }
 
 // 横から見たさかな。頭が左向き
-function drawFish(name, x, y, size, mood, time, alpha, angle) {
+function drawFish(name, x, y, size, mood, time, alpha, angle, target) {
+  const g = target || ctx;  // かき先(ふつうは画面)
   const shiny = name.startsWith(SHINY_PREFIX);
   const plain = name.replace(SHINY_PREFIX, "").replace("大物の", "");
   let look = FISH_LOOKS[plain] || ["fish", "#80a0c0"];
@@ -222,126 +251,127 @@ function drawFish(name, x, y, size, mood, time, alpha, angle) {
   const dark = shadow ? color : "rgba(0,0,0,0.28)";
   const flap = Math.sin(time / (mood === "angry" ? 60 : mood === "tired" ? 320 : 150)) * 8;
 
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle || 0);
-  ctx.scale(size / 100, size / 100);
-  ctx.globalAlpha = alpha;
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle || 0);
+  g.scale(size / 100, size / 100);
+  g.globalAlpha = alpha;
   let eye = { x: -26, y: -7 };
 
   if (kind === "serpent") {
     for (let i = 7; i >= 1; i--) {
-      oval(ctx, color, -30 + i * 13, Math.sin(time / 180 + i * 0.9) * 14, 16 - i, 17 - i);
+      oval(g, color, -30 + i * 13, Math.sin(time / 180 + i * 0.9) * 14, 16 - i, 17 - i);
     }
-    oval(ctx, color, -34, 0, 24, 20);
-    shape(ctx, "#ffd84a", [-34, -18, -24, -34, -18, -16]);
+    oval(g, color, -34, 0, 24, 20);
+    shape(g, "#ffd84a", [-34, -18, -24, -34, -18, -16]);
     eye = { x: -38, y: -6 };
   } else if (kind === "tako") {
-    for (let i = -3; i <= 3; i++) stroke(ctx, color, 9, [i * 10, 8, i * 16 + flap, 34, i * 20 - flap, 50]);
-    oval(ctx, color, 0, -10, 36, 34);
-    oval(ctx, light, -16, -28, 9, 6);
+    for (let i = -3; i <= 3; i++) stroke(g, color, 9, [i * 10, 8, i * 16 + flap, 34, i * 20 - flap, 50]);
+    oval(g, color, 0, -10, 36, 34);
+    oval(g, light, -16, -28, 9, 6);
     eye = { x: -12, y: -8 };
   } else if (kind === "kappa") {
-    oval(ctx, color, 4, 18, 28, 24);
-    oval(ctx, shadow ? color : "#c8a048", 22, 16, 14, 20);
-    stroke(ctx, color, 9, [-10, 14, -34, 26 + flap]);
-    stroke(ctx, color, 9, [4, 38, -6, 52 - flap]);
-    stroke(ctx, color, 9, [16, 38, 26, 52 + flap]);
-    oval(ctx, color, -10, -18, 26, 24);
-    oval(ctx, shadow ? color : "#e8f8ff", -8, -42, 17, 6);
-    shape(ctx, shadow ? color : "#e8b830", [-36, -14, -52, -6, -34, -2]);
+    oval(g, color, 4, 18, 28, 24);
+    oval(g, shadow ? color : "#c8a048", 22, 16, 14, 20);
+    stroke(g, color, 9, [-10, 14, -34, 26 + flap]);
+    stroke(g, color, 9, [4, 38, -6, 52 - flap]);
+    stroke(g, color, 9, [16, 38, 26, 52 + flap]);
+    oval(g, color, -10, -18, 26, 24);
+    oval(g, shadow ? color : "#e8f8ff", -8, -42, 17, 6);
+    shape(g, shadow ? color : "#e8b830", [-36, -14, -52, -6, -34, -2]);
     eye = { x: -20, y: -20 };
   } else if (kind === "jelly") {
     for (let i = -2; i <= 2; i++) {
-      stroke(ctx, color, 5, [i * 13, 4, i * 13 + flap * 0.7, 26, i * 13 - flap * 0.5, 50]);
+      stroke(g, color, 5, [i * 13, 4, i * 13 + flap * 0.7, 26, i * 13 - flap * 0.5, 50]);
     }
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(0, 6, 40, Math.PI, 0);
-    ctx.fill();
-    oval(ctx, light, -16, -18, 9, 6);
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(0, 6, 40, Math.PI, 0);
+    g.fill();
+    oval(g, light, -16, -18, 9, 6);
     eye = { x: -12, y: -8 };
   } else if (kind === "shrimp") {
-    for (let i = 0; i < 5; i++) oval(ctx, color, -18 + i * 14, i * i * 1.6 - 4, 16 - i * 2, 18 - i * 2);
-    shape(ctx, color, [42, 24, 60, 18 + flap, 54, 40]);
-    stroke(ctx, color, 2, [-30, -14, -52, -34 + flap, -30, -46]);
-    for (let i = 0; i < 4; i++) stroke(ctx, color, 3, [-16 + i * 12, 12, -20 + i * 12 + flap * 0.4, 28]);
+    for (let i = 0; i < 5; i++) oval(g, color, -18 + i * 14, i * i * 1.6 - 4, 16 - i * 2, 18 - i * 2);
+    shape(g, color, [42, 24, 60, 18 + flap, 54, 40]);
+    stroke(g, color, 2, [-30, -14, -52, -34 + flap, -30, -46]);
+    for (let i = 0; i < 4; i++) stroke(g, color, 3, [-16 + i * 12, 12, -20 + i * 12 + flap * 0.4, 28]);
     eye = { x: -26, y: -8 };
   } else if (kind === "seahorse") {
-    stroke(ctx, color, 20, [0, -18, 10, 6, 0, 28]);
-    stroke(ctx, color, 10, [0, 28, -4, 46, 12, 50, 16 + flap * 0.4, 38]);
-    oval(ctx, color, -4, -30, 20, 17);
-    stroke(ctx, color, 9, [-14, -28, -48, -20]);
-    shape(ctx, color, [16, -8, 36, 2 + flap, 16, 18]);
-    shape(ctx, color, [-8, -44, 4, -60, 10, -42]);
+    stroke(g, color, 20, [0, -18, 10, 6, 0, 28]);
+    stroke(g, color, 10, [0, 28, -4, 46, 12, 50, 16 + flap * 0.4, 38]);
+    oval(g, color, -4, -30, 20, 17);
+    stroke(g, color, 9, [-14, -28, -48, -20]);
+    shape(g, color, [16, -8, 36, 2 + flap, 16, 18]);
+    shape(g, color, [-8, -44, 4, -60, 10, -42]);
     eye = { x: -6, y: -34 };
   } else if (kind === "ray") {
-    shape(ctx, color, [-50, 0, 0, -16, 16, -48 - flap, 30, -8, 44, 0, 30, 8, 16, 48 + flap, 0, 16]);
-    stroke(ctx, color, 4, [40, 0, 68, flap, 82, -flap]);
-    for (let i = 0; i < 6; i++) oval(ctx, light, -10 + (i * 17) % 40, -14 + (i * 11) % 28, 2.5);
+    shape(g, color, [-50, 0, 0, -16, 16, -48 - flap, 30, -8, 44, 0, 30, 8, 16, 48 + flap, 0, 16]);
+    stroke(g, color, 4, [40, 0, 68, flap, 82, -flap]);
+    for (let i = 0; i < 6; i++) oval(g, light, -10 + (i * 17) % 40, -14 + (i * 11) % 28, 2.5);
     eye = { x: -30, y: -6 };
   } else if (kind === "whale") {
-    shape(ctx, color, [30, 0, 62, -26 + flap, 54, 0, 62, 26 + flap]);
-    oval(ctx, color, -6, 0, 50, 32);
-    oval(ctx, shadow ? color : "#f8e8ff", -12, 17, 38, 13);
+    shape(g, color, [30, 0, 62, -26 + flap, 54, 0, 62, 26 + flap]);
+    oval(g, color, -6, 0, 50, 32);
+    oval(g, shadow ? color : "#f8e8ff", -12, 17, 38, 13);
     if (!shadow) {
       ["#ff8080", "#ffd060", "#80e080", "#70c0ff"].forEach(function (band, i) {
-        stroke(ctx, band, 3, [-4 + i * 9, -30 + i, 6 + i * 9, -6]);
+        stroke(g, band, 3, [-4 + i * 9, -30 + i, 6 + i * 9, -6]);
       });
-      stroke(ctx, "#d8f4ff", 3, [-24, -34, -30, -50 - flap * 0.5, -40, -46]);
-      stroke(ctx, "#d8f4ff", 3, [-24, -34, -18, -52 + flap * 0.5, -8, -48]);
+      stroke(g, "#d8f4ff", 3, [-24, -34, -30, -50 - flap * 0.5, -40, -46]);
+      stroke(g, "#d8f4ff", 3, [-24, -34, -18, -52 + flap * 0.5, -8, -48]);
     }
     eye = { x: -34, y: -4 };
   } else {
     // ふつうの魚と、ほそ長い魚
     const long = kind === "long";
     const height = long ? 19 : 29;
-    shape(ctx, color, [34, 0, 62, -22 + flap, 54, 0, 62, 22 + flap]);
-    shape(ctx, color, [-10, -height + 2, 14, -height - 16, 22, -height + 6]);
-    oval(ctx, color, 0, 0, long ? 52 : 46, height);
-    oval(ctx, light, -2, height * 0.45, long ? 38 : 30, height * 0.35);
-    stroke(ctx, dark, 3, [-14, -height * 0.6, -8, 0, -14, height * 0.6]);
-    shape(ctx, dark, [-4, 6, 18, 14 + flap * 0.6, 14, 2]);
-    for (let i = 0; i < 6; i++) oval(ctx, dark, 4 + (i % 3) * 11, -height * 0.45 + Math.floor(i / 3) * 9, 2.5);
+    shape(g, color, [34, 0, 62, -22 + flap, 54, 0, 62, 22 + flap]);
+    shape(g, color, [-10, -height + 2, 14, -height - 16, 22, -height + 6]);
+    oval(g, color, 0, 0, long ? 52 : 46, height);
+    oval(g, light, -2, height * 0.45, long ? 38 : 30, height * 0.35);
+    stroke(g, dark, 3, [-14, -height * 0.6, -8, 0, -14, height * 0.6]);
+    shape(g, dark, [-4, 6, 18, 14 + flap * 0.6, 14, 2]);
+    for (let i = 0; i < 6; i++) oval(g, dark, 4 + (i % 3) * 11, -height * 0.45 + Math.floor(i / 3) * 9, 2.5);
     // ひげ
     if (long) {
-      stroke(ctx, color, 2.5, [-44, 6, -60, 14 + flap * 0.5, -62, 26]);
-      stroke(ctx, color, 2.5, [-38, 10, -48, 22, -44, 32 - flap * 0.5]);
+      stroke(g, color, 2.5, [-44, 6, -60, 14 + flap * 0.5, -62, 26]);
+      stroke(g, color, 2.5, [-38, 10, -48, 22, -44, 32 - flap * 0.5]);
     }
     eye = { x: long ? -32 : -26, y: -7 };
   }
 
-  if (!shadow) drawFishFace(eye, mood, kind);
-  ctx.restore();
+  if (!shadow) drawFishFace(eye, mood, kind, g);
+  g.restore();
   // 色ちがいのキラキラ(かげのときは出さない)
   if (shiny && !shadow) {
     for (let i = 0; i < 4; i++) {
       const sx = x + Math.cos(time / 300 + i * 1.6) * size * 0.55;
       const sy = y + Math.sin(time / 260 + i * 2.1) * size * 0.3;
       const r = 2 + Math.abs(Math.sin(time / 180 + i)) * 4;
-      shape(ctx, "#fff8b0", [sx, sy - r, sx + r * 0.3, sy, sx, sy + r, sx - r * 0.3, sy]);
-      shape(ctx, "#fff8b0", [sx - r, sy, sx, sy - r * 0.3, sx + r, sy, sx, sy + r * 0.3]);
+      shape(g, "#fff8b0", [sx, sy - r, sx + r * 0.3, sy, sx, sy + r, sx - r * 0.3, sy]);
+      shape(g, "#fff8b0", [sx - r, sy, sx, sy - r * 0.3, sx + r, sy, sx, sy + r * 0.3]);
     }
   }
 }
 
 // さかなの目と口
-function drawFishFace(eye, mood, kind) {
+function drawFishFace(eye, mood, kind, target) {
+  const g = target || ctx;  // かき先(ふつうは画面)
   const x = eye.x;
   const y = eye.y;
   if (mood === "hurt") {
-    stroke(ctx, "#111", 3, [x - 7, y - 6, x + 3, y, x - 7, y + 6]);
+    stroke(g, "#111", 3, [x - 7, y - 6, x + 3, y, x - 7, y + 6]);
   } else if (mood === "happy") {
-    stroke(ctx, "#111", 3, [x - 7, y + 3, x, y - 5, x + 7, y + 3]);
+    stroke(g, "#111", 3, [x - 7, y + 3, x, y - 5, x + 7, y + 3]);
   } else {
-    oval(ctx, "#fff", x, y, 9);
-    oval(ctx, "#111", x - 2, y + (mood === "tired" ? 2 : 0), 4.5);
-    oval(ctx, "#fff", x - 3, y - 2, 1.5);
-    if (mood === "angry") stroke(ctx, "#111", 4, [x - 10, y - 14, x + 9, y - 7]);
-    if (mood === "tired") box(ctx, "rgba(0,0,0,0.6)", x - 9, y - 9, 18, 7);
+    oval(g, "#fff", x, y, 9);
+    oval(g, "#111", x - 2, y + (mood === "tired" ? 2 : 0), 4.5);
+    oval(g, "#fff", x - 3, y - 2, 1.5);
+    if (mood === "angry") stroke(g, "#111", 4, [x - 10, y - 14, x + 9, y - 7]);
+    if (mood === "tired") box(g, "rgba(0,0,0,0.6)", x - 9, y - 9, 18, 7);
   }
   if (kind === "fish" || kind === "long") {
-    stroke(ctx, "#401820", 3, mood === "angry" || mood === "hurt" ? [-46, 9, -38, 5, -32, 10] : [-45, 6, -38, 10, -32, 7]);
+    stroke(g, "#401820", 3, mood === "angry" || mood === "hurt" ? [-46, 9, -38, 5, -32, 10] : [-45, 6, -38, 10, -32, 7]);
   }
 }
 

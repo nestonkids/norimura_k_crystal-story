@@ -78,6 +78,29 @@ function maybeShiny(fish) {
   return Object.assign({}, fish, { name: SHINY_PREFIX + fish.name, shiny: true, gold: fish.gold * SHINY_GOLD });
 }
 
+// ----- さかなの群れ -----
+const SCHOOL_CHANCE = 0.5;  // 釣れたとき、群れがいっしょに来る確率
+const SCHOOL_MAX = 4;       // いっしょに取れる数の上限
+
+// 群れのさかなを記録して、お知らせの文を返す(群れが来なければ "")
+function catchSchool() {
+  if (Math.random() >= SCHOOL_CHANCE) return "";
+  const count = 1 + Math.floor(Math.random() * SCHOOL_MAX);
+  const names = [];
+  let gold = 0;
+  const bonuses = [];
+  for (let i = 0; i < count; i++) {
+    const fish = maybeShiny(pickNormalFish());
+    const size = Math.round(fish.size[0] + Math.random() * (fish.size[1] - fish.size[0]));
+    const result = recordFish(fish, size, 1);
+    gold += result.gold;
+    names.push(fish.name);
+    if (result.bonus) bonuses.push(result.bonus);
+  }
+  fishing.school = names;  // 画面にも出す
+  return "\n群れも来た！　" + names.join("・") + "　(+" + gold + "G)" + (bonuses.length ? "\n" + bonuses.join("\n") : "");
+}
+
 // 古い記録でも動くように、記録帳を用意する
 function fishBook() {
   if (!game.fishBook) game.fishBook = {};
@@ -146,8 +169,8 @@ function castLine() {
     { label: "やめる", action: game.arcade ? finishTourney : endFishing }
   ]);
 
-  // 1.6〜4.8秒たつと、ヒットする
-  const biteWait = 1600 + Math.random() * 3200;
+  // 0.8〜2.2秒たつと、ヒットする(さかなが多いので、早い)
+  const biteWait = 800 + Math.random() * 1400;
   // その前に、フェイントが来ることがある(ここで引くと失敗)
   if (Math.random() < NIBBLE_CHANCE) {
     setTimeout(function () {
@@ -334,6 +357,15 @@ function addFishPopup(text, color) {
 // ----- 釣れたとき -----
 
 function catchTreasure() {
+  // 半分の確率で、墨絵が入っている
+  const painting = !game.arcade && Math.random() < 0.5 ? gainPainting() : "";
+  if (painting) {
+    setFishPhase("caught");
+    fishing.treasure = true;
+    playEffect("chest");
+    fishResult("なんと、ぬれないはこが釣れた！\n" + painting);
+    return;
+  }
   const treasure = FISH_TREASURES[Math.floor(Math.random() * FISH_TREASURES.length)];
   game.items[treasure.item] += treasure.count;
   setFishPhase("caught");
@@ -422,9 +454,10 @@ function catchFish() {
     game.items.book += 1;
     text = "★ 化け物を釣り上げた！　★\n" + text + "\nおなかから、たつじんの本が出てきた！";
   }
-  if (result.isNew) text += "\n★ はじめてのさかな！　ずかんに登録した。";
+  if (result.isNew) text += "\n★ はじめてのさかな！　ずかんに登録して、墨絵もふえた。";
   else if (result.isBest) text += "\n★ じぶんの新記録！";
   if (result.bonus) text += "\n\n" + result.bonus;
+  if (!fish.monster) text += catchSchool();
   updateStatus();
   fishResult(text);
 }

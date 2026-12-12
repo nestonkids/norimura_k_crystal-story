@@ -12,7 +12,7 @@ window.GAME_MODE = {
     let goal = "敵の大将と勝負しよう";
     if (game.map === 0) goal = "準備ができたら東(右)へ";
     else if (isBossCleared(game.map)) goal = game.map === MAPS.length - 1 ? "天下に笑顔がもどった！" : "東(右)の出口へ進もう";
-    return MAPS[game.map].name + "　お金 " + game.gold + "G　戦の勝ち " + (game.warWins || 0) + "回\n目的：" + goal;
+    return (game.round ? "【" + (game.round + 1) + "周目】" : "") + MAPS[game.map].name + "　お金 " + game.gold + "G　戦の勝ち " + (game.warWins || 0) + "回\n目的：" + goal;
   },
   menuExtra: function () {
     return "<span>戦の勝ち <b>" + (game.warWins || 0) + "</b></span>";

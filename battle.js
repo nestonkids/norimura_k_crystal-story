@@ -31,7 +31,8 @@ async function startBattle(ids, bossThing, tower) {
   battle = {
     enemies: ids.map(function (id) {
       // とうでは、階に合わせて強くしたコピーを使う
-      const data = tower ? scaleEnemy(ENEMIES[id], tower.scale) : ENEMIES[id];
+      // 2周目からは、敵が強くなる(fun.js の roundEnemy)
+      const data = tower ? scaleEnemy(ENEMIES[id], tower.scale) : roundEnemy(ENEMIES[id]);
       return { id: id, data: data, hp: data.hp, flash: 0 };
     }),
     bossThing: bossThing || null,
@@ -459,7 +460,7 @@ function winBattle() {
   const friend = battle.enemies[Math.floor(Math.random() * battle.enemies.length)].id;
   const chance = game.pet ? PET_CHANGE_CHANCE : PET_CHANCE;
   const petsAllowed = !window.GAME_MODE || window.GAME_MODE.pets;
-  const wantsToJoin = petsAllowed && !bossThing && !tower && friend !== game.pet && Math.random() < chance;
+  const wantsToJoin = petsAllowed && friend !== "golden" && !bossThing && !tower && friend !== game.pet && Math.random() < chance;
 
   say(lines.join("\n"), function () {
     endBattle();
@@ -484,7 +485,9 @@ function winBattle() {
     // 勝負のあと、仲間になる大将もいる
     if (bossThing.joins) addMember(bossThing.joins);
     // story があれば、続けて流す
-    sayPages([bossThing.after].concat(bossThing.story || []).map(withNames));
+    // 大将に勝つと、墨絵が1まいもらえる
+    const painting = gainPainting();
+    sayPages([bossThing.after].concat(bossThing.story || [], painting ? [painting] : []).map(withNames));
   });
 }
 

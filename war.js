@@ -133,6 +133,9 @@ function finishWar(result) {
     playEffect("win");
     text = "勝ちどきを上げよ！　戦に勝った！\n経験値 " + exp + "　" + gold + "G　" + ITEMS[item].name + "を手に入れた。";
     if (ups.length) text += "\nレベルアップ！　" + ups.join("、");
+    // ときどき、墨絵も手に入る
+    const painting = Math.random() < 0.3 ? gainPainting() : "";
+    if (painting) text += "\n" + painting;
   } else if (result === "lose") {
     const lost = Math.floor(game.gold * 0.1);
     game.gold -= lost;

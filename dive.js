@@ -192,6 +192,8 @@ function updateDive(time) {
     game.gold += gold;
     d.gold += gold;
     d.notes.push("底の宝箱から " + gold + "G 見つけた！");
+    const painting = gainPainting();
+    if (painting) d.notes.unshift(painting);
     addDivePopup(gold + "G", d.x, d.y - 24, "#ffe27a");
     playEffect("chest");
   }
