@@ -141,15 +141,8 @@ function drawStoryTitle(c, time, appear) {
   drawSparks(c, time, "200,230,255");
 
   label(c, "― 失われた光を取りもどす冒険 ―", 240, 338, 13, "#d8e0ff", "center");
-  drawLogo(c, "ひかりの", 240, 38, 24, "", time, appear);
-  drawLogo(c, "クリスタル物語", 240, 88, 46, "", time, appear);
-  // 「物語」のふりがな
-  c.save();
-  c.font = "900 46px " + TITLE_FONT;
-  const right = 240 + c.measureText("クリスタル物語").width / 2 * appear;
-  const kanji = c.measureText("物語").width * appear;
-  c.restore();
-  label(c, "ものがたり", right - kanji / 2, 57, 11, "#ffe8a0", "center");
+  drawLogo(c, "光晶伝説", 240, 48, 40, "こうしょうでんせつ", time, appear);
+  drawLogo(c, "ルミナスクリスタル", 240, 100, 44, "", time, appear);
 }
 
 function drawSengokuTitle(c, time, appear) {

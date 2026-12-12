@@ -560,7 +560,7 @@ function drawTitle(c, time) {
   box(c, light, 140, 70, 200, 200);
   drawCrystal(c, 240, 170 + float, 50, "#7fe0ff");
 
-  label(c, "ひかりのクリスタル物語", 240, 60, 32, "#ffe27a", "center");
+  label(c, "光晶伝説 ルミナスクリスタル", 240, 60, 28, "#ffe27a", "center");
   label(c, "8つの場所をめぐる冒険", 240, 95, 14, "#fff", "center");
   ["mina", "rin", "hero", "popo", "gal"].forEach(function (id, i) {
     drawPerson(c, MEMBERS[id].look, 156 + i * 34, i === 2 ? 290 : 285, "down", 0);

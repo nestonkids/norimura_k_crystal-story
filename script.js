@@ -1049,7 +1049,7 @@ function showTitle() {
   }
   // もう1つのゲームモードへ
   options.push({
-    label: window.GAME_MODE ? "ひかりの物語へ" : "戦国武将モード",
+    label: window.GAME_MODE ? "光晶伝説へ" : "戦国武将モード",
     action: function () { location.href = window.GAME_MODE ? "index.html" : "sengoku.html"; }
   });
   showWindow(window.GAME_MODE ? "いざ、出陣！" : "冒険をはじめよう。", options);
