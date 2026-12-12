@@ -1,0 +1,273 @@
+/* 画面全体 */
+body {
+  margin: 0;
+  padding: 8px;
+  background: radial-gradient(circle at top, #2b2760, #0e0d24 70%);
+  min-height: 100vh;
+  box-sizing: border-box;
+  color: #fff;
+  font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+  text-align: center;
+}
+
+/* ゲームの枠(画面の高さに合わせて大きくする) */
+#game {
+  max-width: clamp(360px, calc((100vh - 380px) * 1.36), 640px);
+  margin: 0 auto;
+  border: 3px solid #d8c070;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #14143a;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+
+#status {
+  height: 48px;
+  padding: 4px;
+  font-size: 12px;
+  line-height: 24px;
+  white-space: pre-line;
+  background: #222250;
+}
+
+#screen {
+  display: block;
+  width: 100%;
+}
+
+/* 会話・コマンドの欄 */
+#panel {
+  height: 190px;
+  overflow-y: auto;
+  border-top: 2px solid #d8c070;
+}
+
+#window {
+  padding: 8px;
+}
+
+.hidden {
+  display: none;
+}
+
+#message {
+  white-space: pre-line;
+  text-align: left;
+  line-height: 1.55;
+  font-size: 14px;
+  min-height: 44px;
+}
+
+#choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+#hint {
+  display: none;
+  color: #9a9ac8;
+  font-size: 13px;
+  margin-top: 80px;
+}
+
+#window.hidden + #hint {
+  display: block;
+}
+
+button {
+  padding: 7px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: #fff;
+  background: #3b3b8f;
+  border: 2px solid #8c8ce0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #5050ac;
+}
+
+button:focus {
+  outline: none;
+  background: #c77d16;
+  border-color: #ffe27a;
+}
+
+/* 操作ボタン */
+#controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 480px;
+  margin: 10px auto;
+}
+
+#pad {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  gap: 4px;
+}
+
+#pad button {
+  height: 40px;
+  touch-action: none;
+  user-select: none;
+}
+
+#pad [data-dir="up"] {
+  grid-column: 2;
+}
+
+#pad [data-dir="left"] {
+  grid-column: 1;
+}
+
+#side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.help {
+  font-size: 12px;
+  color: #bbb;
+}
+
+/* メニュー画面(画面全体に重ねる) */
+#game {
+  position: relative;
+}
+
+#window.full {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 10px;
+  background: #14143a;
+}
+
+#window.full h2 {
+  margin: 0 0 6px;
+  text-align: center;
+  font-size: 16px;
+  color: #ffe27a;
+}
+
+.card {
+  white-space: normal;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  background: #23235a;
+  border: 1px solid #6a6ab8;
+  border-radius: 8px;
+}
+
+.card-name {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.bar-name {
+  width: 22px;
+}
+
+.bar {
+  flex: 1;
+  height: 8px;
+  background: #0a0a20;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+}
+
+.bar-value {
+  width: 72px;
+  text-align: right;
+}
+
+.card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  font-size: 12px;
+  color: #c0c0e8;
+}
+
+.card-stats b {
+  color: #fff;
+  font-size: 14px;
+}
+
+/* メニューのボタンは2列にそろえる */
+#window.full #choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* ふりがな */
+rt {
+  font-size: 0.6em;
+  line-height: 1;
+}
+
+#message {
+  line-height: 1.9;
+}
+
+/* メニューは1画面に収まるように、行の間をつめる */
+#window.full #message {
+  line-height: 1.45;
+}
+
+/* 仲間が4人以上のメニュー */
+.cards.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 6px;
+}
+
+.cards.two .bar-value {
+  width: 64px;
+  font-size: 11px;
+}
+
+.cards.two .card-stats {
+  column-gap: 8px;
+  font-size: 11px;
+}
+
+/* 名前の入力欄 */
+#name-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  font-size: 16px;
+  font-family: inherit;
+  border: 2px solid #8c8ce0;
+  border-radius: 6px;
+}
+
+/* ずかん */
+.book {
+  columns: 2;
+  column-gap: 12px;
+  font-size: 12px;
+}
