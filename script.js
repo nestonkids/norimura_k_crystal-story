@@ -2,7 +2,10 @@
 
 const TILE = 32;                        // 1マスの大きさ
 const WALK_TIME = 140;                  // 1マス歩く時間(ミリ秒)
-const SAVE_KEY = "hikari-crystal-save"; // セーブデータの名前
+// セーブデータの名前(戦国武将モードは、GAME_MODE で別の名前にする)
+const SAVE_KEY = window.GAME_MODE ? window.GAME_MODE.saveKey : "hikari-crystal-save";
+// 仲間の名前を変えられるか
+const CAN_RENAME = !window.GAME_MODE || window.GAME_MODE.canRename;
 
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");
@@ -80,7 +83,7 @@ function needExp(level) {
 // 冒険を記録する(ブラウザの localStorage に入れるので、ブラウザを閉じても残る)
 // 戦闘の途中は記録しない(戦いの前の記録が残る)
 function saveGame() {
-  if (!game || battle) return;
+  if (!game || battle || game.arcade) return;  // おまけモードは、冒険の記録に残さない
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(game));
   } catch (error) {
@@ -160,8 +163,10 @@ function askName(id, next) {
     { label: "はじめの名前にする", action: function () { decide(""); } }
   ]);
   choicesBox.prepend(input);
-  input.focus();
-  input.select();
+  if (!isTouchScreen()) {
+    input.focus();
+    input.select();
+  }
 }
 
 // ===== 仲間のモンスター(1体だけ) =====
@@ -169,10 +174,12 @@ function askName(id, next) {
 const PET_CHANCE = 0.25;         // モンスターが仲間になりたがる確率
 const PET_CHANGE_CHANCE = 0.08;  // すでに1体いるとき、別のモンスターが来る確率
 
+// (残りの技は skills8.js の PET_MORE_SKILLS)
 SKILLS.pet = [
   { name: "ともだちアタック", mp: 4, level: 1, type: "attack", power: 1.8 },
   { name: "ぺろぺろ回復",     mp: 5, level: 6, type: "heal", power: 55 }
 ];
+if (!window.GAME_MODE) SKILLS.pet.push(...PET_MORE_SKILLS);
 
 // 仲間のモンスターのデータを作る。あとの場所のモンスターほど、少し強い
 function setupPet() {
@@ -235,6 +242,7 @@ function offerPet(enemyId) {
 // 文章とボタンを表示する。options は { label, action } の一覧
 function showWindow(text, options, cancel) {
   heldDirection = null;
+  if (window.GAME_MODE) text = text.replace(/ぬし/g, "大将");  // 戦国では「ぬし」を「大将」にする
   messageBox.textContent = text;
   choicesBox.innerHTML = "";
   for (const option of options) {
@@ -308,9 +316,41 @@ function crystalCount() {
 }
 
 // 1マス歩きはじめる
+// そのマスに歩いて入れるか(かべ・木・水・人や物があると入れない)
+function canStep(x, y) {
+  const row = MAPS[game.map].tiles[y];
+  const tile = row && row[x];
+  return !!tile && tile !== "#" && tile !== "T" && tile !== "~" && !findThing(x, y);
+}
+
 function move(direction) {
   if (!game || battle || walk || isWindowOpen()) return;
   const map = MAPS[game.map];
+
+  // 2つの方向キーを押しているときは、ななめに進む
+  const [dx, dy] = heldVector();
+  if (dx && dy) {
+    const sideX = game.x + dx;
+    const sideY = game.y + dy;
+    const freeX = canStep(sideX, game.y);
+    const freeY = canStep(game.x, sideY);
+    if (canStep(sideX, sideY) && (freeX || freeY)) {
+      game.face = dx < 0 ? "left" : "right";
+      walk = { fromX: game.x, fromY: game.y, start: performance.now() };
+      game.x = sideX;
+      game.y = sideY;
+      return;
+    }
+    // かべにぶつかるときは、進めるほうへすべる(人や出口には、そのまま向かう)
+    const nextX = game.x + DIRECTIONS[direction][0];
+    const nextY = game.y + DIRECTIONS[direction][1];
+    const atExit = nextX < 0 || nextX >= map.tiles[0].length;
+    if (!atExit && !canStep(nextX, nextY) && !findThing(nextX, nextY)) {
+      if (DIRECTIONS[direction][0] && freeY) direction = dy < 0 ? "up" : "down";
+      else if (DIRECTIONS[direction][1] && freeX) direction = dx < 0 ? "left" : "right";
+    }
+  }
+
   const x = game.x + DIRECTIONS[direction][0];
   const y = game.y + DIRECTIONS[direction][1];
   game.face = direction;
@@ -358,13 +398,19 @@ function finishStep() {
   // くさむらでは、ときどきモンスターが出る(前の戦いから4歩は出ない)
   if (map.tiles[game.y][game.x] === "," && game.steps > 4 && Math.random() < 0.11) {
     heldDirection = null;
+    stopTapWalk();
     startRandomBattle();
+  } else if (window.GAME_MODE && window.GAME_MODE.onStep()) {
+    // 戦国武将モードでは、ときどき戦が起きる
   } else if (heldDirection) {
     move(heldDirection);
+  } else {
+    continueTapWalk();
   }
 }
 
 function changeMap(mapIndex, x) {
+  stopTapWalk();
   game.map = mapIndex;
   game.x = x;
   game.y = 6;
@@ -405,9 +451,10 @@ function touch(thing) {
     // 仲間になったら、名前を決める(6人いっぱいのときは、おやすみ中になる)
     let text = withNames(thing.text);
     if (!inParty) text += "\n(いまは6人いっぱいなので、おやすみ中。\nメニューの「編成」で入れかえられるよ)";
-    say(text, function () { askName(thing.member, closeWindow); });
+    say(text, CAN_RENAME ? function () { askName(thing.member, closeWindow); } : closeWindow);
   } else if (thing.type === "boss") {
-    say(withNames(thing.text), function () { startBattle([thing.enemy], thing); });
+    // before があれば、その会話を流してから勝負する
+    sayPages((thing.before || []).concat(thing.text).map(withNames), function () { startBattle([thing.enemy], thing); });
   }
 }
 
@@ -514,7 +561,7 @@ function buy(shop, price, index, getIt) {
 
 function openMenu() {
   if (!game || battle || walk || isWindowOpen()) return;
-  showWindow("", [
+  const options = [
     { label: "とじる", action: closeWindow },
     { label: "どうぐ", action: openFieldItems },
     { label: "おねがい", action: showQuests },
@@ -525,7 +572,15 @@ function openMenu() {
     { label: "名前を変える", action: renameMenu },
     { label: "記録する", action: function () { saveGame(); say("冒険を記録しました。\n(ふだんも自動で記録されているよ)"); } },
     { label: "タイトルへ", action: confirmTitle }
-  ], closeWindow);
+  ];
+  if (typeof homeUnlocked === "function" && homeUnlocked()) options.splice(1, 0, { label: "おうちに帰る", action: enterHome });
+  // 戦国武将モードには、おねがいと名前の変更がない
+  if (window.GAME_MODE) {
+    for (let i = options.length - 1; i >= 0; i--) {
+      if (options[i].label === "おねがい" || options[i].label === "名前を変える") options.splice(i, 1);
+    }
+  }
+  showWindow("", options, closeWindow);
 
   // メニューは画面全体を使って表示する
   windowBox.classList.add("full");
@@ -552,7 +607,7 @@ function menuHtml() {
     '<div class="card card-stats">' +
       "<span>お金 <b>" + game.gold + "G</b></span>" +
       "<span>そうび <b>+" + game.gear + "</b></span>" +
-      "<span>かけら <b>" + crystalCount() + "/5</b></span>" +
+      (window.GAME_MODE ? window.GAME_MODE.menuExtra() : "<span>かけら <b>" + crystalCount() + "/5</b></span>") +
       "<span>勝った回数 <b>" + game.wins + "</b></span>" +
     "</div>" + reserveHtml();
 }
@@ -599,7 +654,7 @@ function showBook() {
     if (count > 0) found++;
     const data = ENEMIES[id];
     return count > 0
-      ? "<div>" + data.name + (data.boss ? "(ぬし)" : "") + "　<b>" + count + "</b>回</div>"
+      ? "<div>" + data.name + (data.boss ? (window.GAME_MODE ? "(大将)" : "(ぬし)") : "") + "　<b>" + count + "</b>回<br><small>" + weaknessText(data) + "</small></div>"
       : "<div>？？？？？</div>";
   });
   const complete = found === ids.length ? "　★コンプリート！" : "";
@@ -773,6 +828,14 @@ function updateStatus() {
     status.textContent = "";
     return;
   }
+  if (typeof home !== "undefined" && home) {
+    status.textContent = "ソラのおうち　お金 " + game.gold + "G\nのんびりすごそう";
+    return;
+  }
+  if (window.GAME_MODE) {
+    status.textContent = window.GAME_MODE.status();
+    return;
+  }
   let goal = "ぬしを探して静めよう";
   if (game.map === 0) goal = "準備ができたら東(右)へ";
   else if (isBossCleared(game.map)) goal = game.map === MAPS.length - 1 ? "すべてを取りもどした！　ちょうせんのとうへ" : "東(右)の出口へ進もう";
@@ -786,11 +849,28 @@ function frame(time) {
     drawTitle(ctx, time);
   } else if (battle) {
     drawBattleScreen(time);
+  } else if (typeof diving !== "undefined" && diving) {
+    drawDiveScreen(time);
+  } else if (typeof fishing !== "undefined" && fishing) {
+    drawFishingScreen(time);
+  } else if (typeof home !== "undefined" && home) {
+    drawHomeScreen(time);
+  } else if (typeof war !== "undefined" && war) {
+    drawWarScreen(time);
   } else {
     drawField(time);
   }
   drawTransition(ctx);
   requestAnimationFrame(frame);
+}
+
+// 主人公が画面の真ん中にくるように、地図のどこを映すかを決める
+function cameraPosition(x, y) {
+  const tiles = MAPS[game.map].tiles;
+  return {
+    x: Math.round(Math.max(0, Math.min(tiles[0].length * TILE - VIEW_W, x * TILE - VIEW_W / 2 + 16))),
+    y: Math.round(Math.max(0, Math.min(tiles.length * TILE - VIEW_H, y * TILE - VIEW_H / 2 + 16)))
+  };
 }
 
 function drawField(time) {
@@ -810,8 +890,9 @@ function drawField(time) {
   const map = MAPS[game.map];
   const width = map.tiles[0].length;
   const height = map.tiles.length;
-  const camX = Math.round(Math.max(0, Math.min(width * TILE - VIEW_W, x * TILE - VIEW_W / 2 + 16)));
-  const camY = Math.round(Math.max(0, Math.min(height * TILE - VIEW_H, y * TILE - VIEW_H / 2 + 16)));
+  const camera = cameraPosition(x, y);
+  const camX = camera.x;
+  const camY = camera.y;
 
   for (let my = 0; my < height; my++) {
     for (let mx = 0; mx < width; mx++) {
@@ -826,6 +907,14 @@ function drawField(time) {
 
   for (const thing of map.things) {
     if (!game.done[thingKey(thing)]) drawThing(thing, thing.x * TILE - camX, thing.y * TILE - camY, time);
+  }
+
+  if (tapGoal && tapPath.length > 0) {
+    ctx.strokeStyle = "#ffe27a";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(tapGoal.x * TILE - camX + 16, tapGoal.y * TILE - camY + 16, 10 + Math.sin(time / 120) * 3, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   drawPerson(ctx, MEMBERS.hero.look, Math.round(x * TILE - camX), Math.round(y * TILE - camY), game.face, step);
@@ -890,6 +979,10 @@ function drawMiniMap(map) {
 
 function showTitle() {
   battle = null;
+  fishing = null;
+  home = null;
+  if (typeof war !== "undefined") war = null;
+  if (typeof diving !== "undefined") diving = null;
   game = null;
   walk = null;
   applyNames();
@@ -920,7 +1013,17 @@ function showTitle() {
       }
     });
   }
-  showWindow("冒険をはじめよう。", options);
+  // おまけのゲームモード(arcade.js)
+  if (!window.GAME_MODE) {
+    options.push({ label: "つり大会", action: showTourney });
+    options.push({ label: "大将れんぞく勝負", action: showRush });
+  }
+  // もう1つのゲームモードへ
+  options.push({
+    label: window.GAME_MODE ? "ひかりの物語へ" : "戦国武将モード",
+    action: function () { location.href = window.GAME_MODE ? "index.html" : "sengoku.html"; }
+  });
+  showWindow(window.GAME_MODE ? "いざ、出陣！" : "冒険をはじめよう。", options);
 }
 
 function startNewGame() {
@@ -928,10 +1031,16 @@ function startNewGame() {
   applyNames();
   playMusic(MAPS[0].music);
   updateStatus();
-  askName("hero", showOpening);
+  if (CAN_RENAME) askName("hero", showOpening);
+  else showOpening();
 }
 
 function showOpening() {
+  // 戦国武将モードは、そちらのあらすじを流す
+  if (window.GAME_MODE) {
+    sayPages(window.GAME_MODE.opening);
+    return;
+  }
   sayPages([
     "この世界の朝は、5つのかけらでできた\n「ひかりのクリスタル」が運んでくる。",
     "ところがある日、もやもや大王があらわれて、\nかけらは黒くそまり、世界中にちらばってしまった。",
@@ -949,10 +1058,28 @@ const KEYS = {
 };
 
 function keyName(event) {
+  // 日本語入力がオンでも WASD で歩けるように、キーの場所で調べる
+  if (event.target.tagName !== "INPUT" && /^Key[WASD]$/.test(event.code)) return event.code.slice(3).toLowerCase();
   return event.key.length === 1 ? event.key.toLowerCase() : event.key;
 }
 
+// キーボードで押している方向(2つ同時に押すと、ななめになる)
+const heldKeys = new Set();
+
+// 今、進みたい向き [横, たて]。何も押していなければ [0, 0]
+function heldVector() {
+  if (!heldDirection) return [0, 0];
+  let dx = DIRECTIONS[heldDirection][0];
+  let dy = DIRECTIONS[heldDirection][1];
+  for (const direction of heldKeys) {
+    if (dx === 0) dx = DIRECTIONS[direction][0];
+    if (dy === 0) dy = DIRECTIONS[direction][1];
+  }
+  return [dx, dy];
+}
+
 function press(direction) {
+  stopTapWalk();
   heldDirection = direction;
   move(direction);
 }
@@ -962,6 +1089,7 @@ document.addEventListener("keydown", function (event) {
   const direction = KEYS[key];
   const confirmKey = key === "Enter" || key === " " || key === "z";
   startAudio();
+  if (direction && event.target.tagName !== "INPUT") heldKeys.add(direction);
 
   // 名前の入力中は、Enter で決定するだけ(漢字の変換中の Enter は除く)
   if (event.target.tagName === "INPUT") {
@@ -994,12 +1122,21 @@ document.addEventListener("keydown", function (event) {
   if (direction) {
     if (!event.repeat) press(direction);
   } else if (key === "x" || key === "Escape") {
+    stopTapWalk();
     openMenu();
   }
 });
 
 document.addEventListener("keyup", function (event) {
-  if (KEYS[keyName(event)] === heldDirection) heldDirection = null;
+  const direction = KEYS[keyName(event)];
+  heldKeys.delete(direction);
+  // まだ別の方向キーを押していれば、そちらへ歩きつづける
+  if (direction === heldDirection) heldDirection = heldKeys.values().next().value || null;
+});
+// ほかの画面に移ったら、押していないことにする
+window.addEventListener("blur", function () {
+  heldKeys.clear();
+  heldDirection = null;
 });
 
 // 画面のボタン(押しているあいだ歩く)
@@ -1013,7 +1150,11 @@ for (const button of document.querySelectorAll("#pad button")) {
     button.addEventListener(type, function () { heldDirection = null; });
   }
 }
-document.getElementById("menu-button").onclick = openMenu;
+document.getElementById("menu-button").onclick = function () {
+  stopTapWalk();
+  if (isWindowOpen() && canCancel) canCancel();
+  else openMenu();
+};
 
 document.getElementById("sound-button").onclick = function () {
   soundOn = !soundOn;
@@ -1022,5 +1163,8 @@ document.getElementById("sound-button").onclick = function () {
   this.blur();
 };
 
-showTitle();
-requestAnimationFrame(frame);
+// このあとに読みこむファイル(タップ操作・おうち)もそろってから、ゲームを始める
+document.addEventListener("DOMContentLoaded", function () {
+  showTitle();
+  requestAnimationFrame(frame);
+});

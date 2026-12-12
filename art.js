@@ -131,6 +131,14 @@ function drawPerson(c, look, px, py, face, step, mood) {
     shape(c, look.hair, [px + 8, py + 5, px + 12, py - 2, px + 15, py + 3, px + 20, py - 3, px + 24, py + 6]);
   } else if (look.style === "beard") {
     oval(c, look.hair, px + 16, py + 18, 6, 3);
+  } else if (look.style === "kabuto") {
+    drawKabuto(c, look, px, py);
+  } else if (look.style === "jingasa") {
+    shape(c, "#2c2420", [px + 2, py + 8, px + 16, py - 5, px + 30, py + 8]);
+    box(c, "#c8a860", px + 13, py + 1, 6, 2);
+  } else if (look.style === "ninja") {
+    box(c, look.hair, px + 6, py + 5, 20, 4);
+    box(c, look.hair, px + 7, py + 14, 18, 7);
   }
   // 顔(向いている方向に寄せる)
   if (face === "up") return;
@@ -169,6 +177,28 @@ function drawPerson(c, look, px, py, face, step, mood) {
   }
 }
 
+// 兜(かぶと)。crest は前立て(かざり)の形
+function drawKabuto(c, look, px, py) {
+  c.fillStyle = look.hair;
+  c.beginPath();
+  c.arc(px + 16, py + 8, 11.5, Math.PI, 0);
+  c.fill();
+  box(c, look.body, px + 4, py + 6, 24, 3);
+  box(c, look.hair, px + 4, py + 9, 4, 8);
+  box(c, look.hair, px + 24, py + 9, 4, 8);
+  const gold = "#ffd84a";
+  if (look.crest === "moon") {
+    stroke(c, gold, 2.5, [px + 6, py - 7, px + 10, py + 1, px + 19, py + 3, px + 27, py - 2]);
+  } else if (look.crest === "horn") {
+    stroke(c, gold, 2.5, [px + 12, py + 2, px + 7, py - 7]);
+    stroke(c, gold, 2.5, [px + 20, py + 2, px + 25, py - 7]);
+  } else if (look.crest === "leaf") {
+    shape(c, gold, [px + 16, py - 8, px + 21, py - 1, px + 16, py + 3, px + 11, py - 1]);
+  } else {
+    oval(c, gold, px + 16, py - 1, 5);
+  }
+}
+
 // ----- 看板・宝箱 -----
 function drawChest(c, px, py) {
   oval(c, "rgba(0,0,0,0.3)", px + 16, py + 28, 13, 3);
@@ -198,6 +228,13 @@ function drawMonster(c, enemy, x, y, size, mood) {
   c.save();
   c.translate(x, y);
   c.scale(size / 100, size / 100);
+  // 人の形の敵(戦国武将モード)
+  if (enemy.look) {
+    c.scale(3, 3);
+    drawPerson(c, enemy.look, -16, -16, "down", 0, mood === "sleep" ? "tired" : mood);
+    c.restore();
+    return;
+  }
   const color = enemy.color;
   const dark = "rgba(0,0,0,0.3)";
   const kind = enemy.shape;

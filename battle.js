@@ -128,20 +128,24 @@ function chooseEnemy(onPick) {
 }
 
 // 敵にダメージをあたえる
-function damageEnemy(member, target, power) {
+function damageEnemy(member, target, power, element) {
   const critical = Math.random() < 0.08;
   const random = 0.9 + Math.random() * 0.2;
   const boost = battle.atkUp > 0 ? 1.35 : 1;
   let damage = Math.max(1, Math.round((attackPower(member) * boost * power - target.data.def) * random));
   if (critical) damage = Math.round(damage * 1.6);
+  const weak = isWeak(target.data, element);  // 弱点をついたら2倍
+  if (weak) damage *= WEAK_RATE;
   target.hp = Math.max(0, target.hp - damage);
   target.flash = performance.now() + 350;
   const spot = enemySpot(battle.enemies.indexOf(target));
-  addPopup(spot.x, spot.y - 20, String(damage), critical ? "#ffe27a" : "#fff");
-  return { damage: damage, critical: critical };
+  const color = weak ? ELEMENTS[element].color : critical ? "#ffe27a" : "#fff";
+  addPopup(spot.x, spot.y - 20, String(damage), color);
+  if (weak) addPopup(spot.x, spot.y - 48, "弱点！", color);
+  return { damage: damage, critical: critical, weak: weak };
 }
 
-async function attack(member, target, power, actionName) {
+async function attack(member, target, power, actionName, element) {
   showWindow(MEMBERS[member.id].name + "の" + actionName + "！", []);
   const special = power > 1;
   const spot = enemySpot(battle.enemies.indexOf(target));
@@ -156,9 +160,10 @@ async function attack(member, target, power, actionName) {
   await wait(240);
   playEffect("hit");
   addEffect("slash", spot, 300, { big: special });
-  if (special) addEffect("burst", spot, 500, { color: "#ffe27a" });
-  const result = damageEnemy(member, target, power);
+  if (special) addEffect("burst", spot, 500, { color: element ? ELEMENTS[element].color : "#ffe27a" });
+  const result = damageEnemy(member, target, power, element);
   let text = MEMBERS[member.id].name + "の" + actionName + "！\n";
+  if (result.weak) text += "弱点をついた！ ";
   if (result.critical) text += "会心の一撃！ ";
   text += target.data.name + "に " + result.damage + " ダメージ。";
   if (target.hp === 0) text += "\n" + target.data.name + "のもやもやが晴れた！";
@@ -169,15 +174,19 @@ async function attack(member, target, power, actionName) {
 function chooseSkill(member) {
   const options = SKILLS[member.id]
     .filter(function (skill) { return member.level >= skill.level; })
+    .sort(function (a, b) { return a.level - b.level; })
     .map(function (skill) {
       return {
-        label: skill.name + "（MP" + skill.mp + "・" + skillHint(skill) + "）",
+        label: (livingEnemies().some(function (e) { return isWeak(e.data, skill.element); }) ? "◎弱点 " : "") +
+          skill.name + "（MP" + skill.mp + "・" + (skill.element ? ELEMENTS[skill.element].name + "・" : "") + skillHint(skill) + "）",
         action: function () { useSkill(member, skill); }
       };
     });
   const text = options.length ? "どのとくぎを使う？　のこりMP " + member.mp : "まだとくぎをおぼえていない。";
   options.push({ label: "もどる", action: askCommand });
   showWindow(text, options, askCommand);
+  // 技が多いときは、画面いっぱいに2列でならべる
+  if (options.length > 5) windowBox.classList.add("full");
 }
 
 function skillHint(skill) {
@@ -210,13 +219,15 @@ function useSkill(member, skill) {
   if (skill.type === "attack") {
     chooseEnemy(function (target) {
       member.mp -= skill.mp;
-      attack(member, target, skill.power, skill.name);
+      attack(member, target, skill.power, skill.name, skill.element);
     });
   } else if (skill.type === "attackAll") {
-    finish("敵全体にダメージ！", "magic", function () {
+    const hitWeak = livingEnemies().some(function (e) { return isWeak(e.data, skill.element); });
+    finish((hitWeak ? "弱点をついた！ " : "") + "敵全体にダメージ！", "magic", function () {
+      const color = skill.element ? ELEMENTS[skill.element].color : "#ff9a4a";
       for (const target of livingEnemies()) {
-        addEffect("burst", enemySpot(battle.enemies.indexOf(target)), 550, { color: "#ff9a4a" });
-        damageEnemy(member, target, skill.power);
+        addEffect("burst", enemySpot(battle.enemies.indexOf(target)), 550, { color: color });
+        damageEnemy(member, target, skill.power, skill.element);
       }
     });
   } else if (skill.type === "heal") {
@@ -229,7 +240,7 @@ function useSkill(member, skill) {
       for (let i = 0; i < 3 && livingEnemies().length > 0; i++) {
         const target = livingEnemies()[0];
         addEffect("slash", enemySpot(battle.enemies.indexOf(target)), 250 + i * 150);
-        damageEnemy(member, target, skill.power);
+        damageEnemy(member, target, skill.power, skill.element);
       }
     });
   } else if (skill.type === "stun") {
@@ -376,6 +387,13 @@ function endBattle() {
 }
 
 function winBattle() {
+  // 大将れんぞく勝負は、arcade.js で続きを進める
+  if (game.arcade) {
+    playEffect("win");
+    battle.won = performance.now();
+    rushResult(true);
+    return;
+  }
   const bossThing = battle.bossThing;
   const tower = battle.tower;
   let exp = 0;
@@ -440,7 +458,8 @@ function winBattle() {
   // ふつうの戦いのあとは、ときどきモンスターが仲間になりたがる(とうの中ではなし)
   const friend = battle.enemies[Math.floor(Math.random() * battle.enemies.length)].id;
   const chance = game.pet ? PET_CHANGE_CHANCE : PET_CHANCE;
-  const wantsToJoin = !bossThing && !tower && friend !== game.pet && Math.random() < chance;
+  const petsAllowed = !window.GAME_MODE || window.GAME_MODE.pets;
+  const wantsToJoin = petsAllowed && !bossThing && !tower && friend !== game.pet && Math.random() < chance;
 
   say(lines.join("\n"), function () {
     endBattle();
@@ -462,13 +481,20 @@ function winBattle() {
     saveGame();
     updateStatus();
     playEffect("level");
-    say(withNames(bossThing.after));
+    // 勝負のあと、仲間になる大将もいる
+    if (bossThing.joins) addMember(bossThing.joins);
+    // story があれば、続けて流す
+    sayPages([bossThing.after].concat(bossThing.story || []).map(withNames));
   });
 }
 
 // 負けたら、お金が半分になって、この場所の入口からやり直し
 function loseBattle() {
   playEffect("lose");
+  if (game.arcade) {
+    rushResult(false);
+    return;
+  }
   const tower = battle.tower;
   say("みんな、つかれて動けなくなってしまった……", function () {
     endBattle();
@@ -567,6 +593,9 @@ function drawBattleScreen(time) {
     const top = enemy.data.boss ? 18 : 88;
     label(ctx, (battle.enemies.length > 1 ? (index + 1) + "：" : "") + enemy.data.name, spot.x, top, 13, "#fff", "center");
     drawBar(spot.x - 55, top + 10, 110, enemy.hp / enemy.data.hp, "#ff6a6a");
+    if (enemy.data.weak) {
+      label(ctx, weaknessText(enemy.data), spot.x, top + 25, 10, ELEMENTS[enemy.data.weak[0]].color, "center");
+    }
   });
 
   // 味方

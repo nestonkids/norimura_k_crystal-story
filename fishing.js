@@ -1,6 +1,8 @@
 // ===== 釣りのプログラム =====
 // 水(青いマス)にぶつかると、つりができる。
-// うきが動いた(ヒット！)瞬間に「ひく！」を押せば、さかなが釣れる。
+// うきが動いた(ヒット！)瞬間に「ひく！」を押すと、さかなとの勝負が始まる。
+// さかなの元気を0にすれば勝ち。糸を張りすぎると切れてしまう。
+// (画面の絵は fishscene.js)
 
 // 場所ごとに釣れるさかな(weight=釣れやすさ、gold=売るお金、size=大きさの範囲(cm)、
 // limit=ヒットしてから、にげるまでの時間(ミリ秒)。レアなさかなほど短い)
@@ -60,12 +62,29 @@ const FISH_TREASURES = [
 ];
 const TREASURE_CHANCE = 0.08;
 
+// ----- たまにかかる、大物と化け物 -----
+const BIG_CHANCE = 0.07;      // 大物がかかる確率
+const MONSTER_CHANCE = 0.025; // 化け物がかかる確率
+const FISH_MONSTERS = ["化けナマズ大王", "大海ヘビのウネル", "ばけダコ入道", "いたずらカッパ"];
+
+// ----- 色ちがいのさかな -----
+const SHINY_CHANCE = 0.05;  // 色ちがいになる確率
+const SHINY_GOLD = 4;       // 値段は何倍か
+const SHINY_PREFIX = "色ちがいの";
+
+// たまに、色ちがいにする(名前を変えるので、ずかんには別に記録される)
+function maybeShiny(fish) {
+  if (fish.monster || Math.random() >= SHINY_CHANCE) return fish;
+  return Object.assign({}, fish, { name: SHINY_PREFIX + fish.name, shiny: true, gold: fish.gold * SHINY_GOLD });
+}
+
 // 古い記録でも動くように、記録帳を用意する
 function fishBook() {
   if (!game.fishBook) game.fishBook = {};
   return game.fishBook;
 }
 
+let fishing = null;    // 釣り画面の情報(釣りをしていないときは null)
 let fishingToken = 0;  // 古いタイマーを無視するための番号
 
 // 水にぶつかったとき
@@ -75,50 +94,276 @@ function startFishing() {
     say("ここの水には、さかなはいないみたい。");
     return;
   }
-  showWindow("水べだ。つりをする？", [
+  showWindow("水べだ。何をする？", [
     { label: "つりをする", action: castLine },
+    { label: "もぐる", action: startDive },
     { label: "やめる", action: closeWindow }
   ], closeWindow);
 }
 
+// 釣り画面をとじて、地図にもどる
+function endFishing() {
+  fishingToken++;
+  fishing = null;
+  playMusic(MAPS[game.map].music);
+  closeWindow();
+}
+
+// 結果を表示して、もう一回つるか選ぶ
+function fishResult(text) {
+  playMusic(MAPS[game.map].music);
+  saveGame();
+  // つり大会のときは、回数と合計を出す
+  if (game.arcade) {
+    tourneyResult(text);
+    return;
+  }
+  showWindow(text, [
+    { label: "もう一回つる", action: castLine },
+    { label: "おわる", action: endFishing }
+  ], endFishing);
+}
+
+// ----- ヒットを待つ -----
+
 // 釣り糸をたらして、ヒットを待つ
 function castLine() {
+  if (game.arcade) game.castsLeft--;
   const token = ++fishingToken;
-  let bitten = false;
   const fish = pickFish();
+  fishing = {
+    phase: "wait",     // wait=待つ / bite=ヒット / fight=勝負 / caught=釣れた / lost=にげられた
+    fish: fish,
+    size: Math.round(fish.size[0] + Math.random() * (fish.size[1] - fish.size[0])),
+    start: performance.now(),
+    changed: performance.now(),  // phase が変わった時刻
+    popups: [],
+    shake: 0
+  };
 
   showWindow("つりざおをなげた……\nうきを、じっと見つめよう。", [
     { label: "ひく！", action: pull },
-    { label: "やめる", action: function () { fishingToken++; closeWindow(); } }
+    { label: "やめる", action: game.arcade ? finishTourney : endFishing }
   ]);
 
-  // 1.2〜4秒たつと、ヒットする
+  // 1.6〜4.8秒たつと、ヒットする
+  const biteWait = 1600 + Math.random() * 3200;
+  // その前に、フェイントが来ることがある(ここで引くと失敗)
+  if (Math.random() < NIBBLE_CHANCE) {
+    setTimeout(function () {
+      if (token !== fishingToken) return;
+      playEffect("select");
+      messageBox.textContent = "ちょん……\nうきが、少しゆれた。";
+    }, biteWait * (0.3 + Math.random() * 0.4));
+  }
   setTimeout(function () {
     if (token !== fishingToken) return;
-    bitten = true;
+    setFishPhase("bite");
     playEffect("warn");
     messageBox.textContent = "ぐぐっ！　ヒット！\n今だ、ひこう！";
     // 時間がすぎると、にげられる
     setTimeout(function () {
       if (token !== fishingToken) return;
       fishingToken++;
-      say("あっ、にげられてしまった……");
-    }, fish.limit * (game.fast ? 1 : 1));
-  }, 1200 + Math.random() * 2800);
+      setFishPhase("lost");
+      fishResult("あっ、にげられてしまった……");
+    }, fish.limit * BITE_TIME_RATE);
+  }, biteWait);
 
   function pull() {
     if (token !== fishingToken) return;
     fishingToken++;
-    if (!bitten) {
-      say("はやすぎた！　さかなが、おどろいてにげてしまった。");
+    if (fishing.phase !== "bite") {
+      setFishPhase("lost");
+      fishResult("はやすぎた！　さかなが、おどろいてにげてしまった。");
       return;
     }
-    landFish(fish);
+    // さかなのかわりに、ものが釣れることもある
+    if (Math.random() < TREASURE_CHANCE) {
+      catchTreasure();
+    } else {
+      startFishFight();
+    }
   }
 }
 
-// 釣れるさかなを、釣れやすさに応じて決める
+function setFishPhase(phase) {
+  fishing.phase = phase;
+  fishing.changed = performance.now();
+}
+
+// ----- さかなとの勝負 -----
+
+// ----- 難しさの調整(数を変えると、難しさが変わる) -----
+const BITE_TIME_RATE = 0.7;   // ヒットしてから引ける時間(小さいほど難しい)
+const NIBBLE_CHANCE = 0.6;    // ヒットの前に「ちょん」とフェイントする確率
+const RUSH_CHANCE = 0.4;      // 大あばれを予告する確率
+
+// さかなの強さ(めずらしいさかなほど、元気で力も強い)
+//   stamina=元気　power=糸の張りやすさ　turns=この回数でにげる
+//   surprise=予告なしで大あばれする確率　rank=絵の大きさ
+function fishStrength(fish) {
+  if (fish.monster) return { stamina: 140, power: 1.25, turns: 30, surprise: 0.1, rank: 1.7 };
+  if (fish.big)     return { stamina: 110, power: 1.2,  turns: 19, surprise: 0.08,  rank: 1.45 };
+  if (fish.weight >= 30) return { stamina: 60,  power: 1.0,  turns: 6,  surprise: 0,    rank: 0.75 };
+  if (fish.weight >= 12) return { stamina: 95,  power: 1.1,  turns: 14, surprise: 0.05, rank: 0.9 };
+  return { stamina: 115, power: 1.2,  turns: 22, surprise: 0.08, rank: 1.3 };
+}
+
+async function startFishFight() {
+  const fish = fishing.fish;
+  const strength = fishStrength(fish);
+  Object.assign(fishing, {
+    stamina: strength.stamina,
+    maxStamina: strength.stamina,
+    power: strength.power,
+    tension: 30,      // 糸の張りぐあい(100で切れる)
+    rushing: false,   // さかなが力をためているか
+    slack: 0,         // 糸がゆるみきった回数
+    turnsLeft: strength.turns,  // のこりの回数
+    surprise: strength.surprise
+  });
+  setFishPhase("fight");
+
+  const rare = fish.weight <= 4 || fish.big || fish.monster;
+  playMusic(rare ? "boss" : "battle");
+  startTransition(rare ? "boss" : "battle", fish.name);
+  let intro = fish.name + "との勝負だ！";
+  if (fish.big) intro = "すごい引きだ……！　" + intro;
+  if (fish.monster) intro = "水面が大きくゆれた……！　化け物だ！\n" + intro;
+  await tell(intro + "\n元気を0にすれば勝ち。糸を張りすぎると切れるぞ。", 1500);
+  askFishCommand();
+}
+
+function askFishCommand() {
+  let text = "どうする？　(あと" + fishing.turnsLeft + "回で、にげられる)";
+  if (fishing.rushing) text = "さかなが力をためている！　次は大あばれするぞ！\n" + text;
+  showWindow(text, [
+    { label: "ひっぱる（強い・糸が張る）", action: function () { fishTurn("pull"); } },
+    { label: "まく（ふつう）", action: function () { fishTurn("reel"); } },
+    { label: "ゆるめる（糸を休ませる）", action: function () { fishTurn("loosen"); } },
+    { label: "にがす", action: function () {
+      setFishPhase("lost");
+      fishResult(fishing.fish.name + "を、にがしてあげた。");
+    } }
+  ]);
+}
+
+// 1回の行動と、さかなの反撃
+async function fishTurn(action) {
+  // 予告がなくても、急にあばれることがある
+  const surprised = !fishing.rushing && Math.random() < fishing.surprise;
+  const rush = fishing.rushing || surprised;
+  fishing.turnsLeft--;
+  const name = MEMBERS.hero.name;
+  const lines = [];
+  let damage = 0;
+  showWindow("", []);
+
+  if (surprised) lines.push("とつぜん、さかなが、あばれだした！");
+  if (action === "loosen") {
+    fishing.tension -= rush ? 12 : 28;
+    fishing.stamina = Math.min(fishing.maxStamina, fishing.stamina + 7);
+    addFishPopup("+7", "#8dff9a");
+    playEffect("select");
+    lines.push(name + "は糸をゆるめた。");
+  } else {
+    const strong = action === "pull";
+    damage = Math.round(strong ? 22 + Math.random() * 8 : 10 + Math.random() * 4);
+    const critical = Math.random() < 0.08;
+    if (critical) damage = Math.round(damage * 1.6);
+    fishing.stamina = Math.max(0, fishing.stamina - damage);
+    // あばれているときに引くと、糸が一気に張る
+    const pullTension = strong ? (rush ? 48 : 24) : (rush ? 30 : 9);
+    fishing.tension += Math.round((pullTension + 4) * fishing.power);
+    fishing.hurtUntil = performance.now() + 450;
+    addFishPopup(String(damage), critical ? "#ffe27a" : "#fff");
+    playEffect("hit");
+    lines.push(name + (strong ? "は、ぐいっとひっぱった！" : "は、糸をまいた。"));
+    if (critical) lines.push("会心の引き！");
+    lines.push("さかなの元気が " + damage + " へった。");
+  }
+
+  if (rush && fishing.stamina > 0) {
+    fishing.rushUntil = performance.now() + 800;
+    fishing.shake = performance.now() + 500;
+    playEffect("hurt");
+    lines.push("さかなが大あばれした！");
+  }
+  fishing.tension = Math.max(0, Math.min(100, fishing.tension));
+
+  await tell(lines.join("\n"), 900);
+
+  if (fishing.stamina <= 0) {
+    catchFish();
+    return;
+  }
+  if (fishing.tension >= 100) {
+    setFishPhase("lost");
+    playEffect("lose");
+    fishResult("ブチッ！　糸が切れてしまった……\n(あばれる前は「ゆるめる」がおすすめ)");
+    return;
+  }
+  // 回数を使いきると、にげられる
+  if (fishing.turnsLeft <= 0) {
+    setFishPhase("lost");
+    playEffect("lose");
+    fishResult("時間をかけすぎた！　さかなは、ふりきってにげてしまった。\n(糸に余裕があるときは「ひっぱる」で攻めよう)");
+    return;
+  }
+  // 糸がゆるみきったまま2回つづくと、針が外れる
+  fishing.slack = fishing.tension <= 0 ? fishing.slack + 1 : 0;
+  if (fishing.slack >= 2) {
+    setFishPhase("lost");
+    playEffect("lose");
+    fishResult("糸がゆるみすぎて、針が外れてしまった……");
+    return;
+  }
+  if (fishing.slack === 1) await tell("糸がゆるみすぎている！　このままだと針が外れるぞ。", 1000);
+
+  // 次に大あばれするか決める(2回つづけては、あばれない)
+  fishing.rushing = !rush && Math.random() < RUSH_CHANCE;
+  if (fishing.rushing) playEffect("warn");
+  askFishCommand();
+}
+
+function addFishPopup(text, color) {
+  fishing.popups.push({ text: text, color: color, start: performance.now() });
+}
+
+// ----- 釣れたとき -----
+
+function catchTreasure() {
+  const treasure = FISH_TREASURES[Math.floor(Math.random() * FISH_TREASURES.length)];
+  game.items[treasure.item] += treasure.count;
+  setFishPhase("caught");
+  fishing.treasure = true;
+  playEffect("chest");
+  fishResult("なんと、" + treasure.text + "が釣れた！\n(" + treasure.text + "を" + treasure.count + "こ手に入れた)");
+}
+
+// かかる相手を決める。たまに、大物や化け物になる
 function pickFish() {
+  return maybeShiny(pickSizedFish());
+}
+
+// ふつうの大きさか、大物か、化け物か
+function pickSizedFish() {
+  const roll = Math.random();
+  if (roll < MONSTER_CHANCE) {
+    const name = FISH_MONSTERS[Math.floor(Math.random() * FISH_MONSTERS.length)];
+    return { name: name, monster: true, weight: 1, gold: 800 + game.map * 300, size: [200, 500], limit: 1100 };
+  }
+  const fish = pickNormalFish();
+  if (roll < MONSTER_CHANCE + BIG_CHANCE) {
+    return { name: "大物の" + fish.name, big: true, weight: fish.weight, gold: fish.gold * 3,
+      size: [Math.round(fish.size[1] * 1.3), Math.round(fish.size[1] * 2)], limit: fish.limit };
+  }
+  return fish;
+}
+
+// 釣れるさかなを、釣れやすさに応じて決める
+function pickNormalFish() {
   const list = FISH_BY_MAP[game.map];
   let total = 0;
   for (const fish of list) total += fish.weight;
@@ -130,22 +375,19 @@ function pickFish() {
   return list[0];
 }
 
-// 釣り上げたときの処理
-function landFish(fish) {
-  // さかなのかわりに、ものが釣れることもある
-  if (Math.random() < TREASURE_CHANCE) {
-    const treasure = FISH_TREASURES[Math.floor(Math.random() * FISH_TREASURES.length)];
-    game.items[treasure.item] += treasure.count;
-    playEffect("chest");
-    say("なんと、" + treasure.text + "が釣れた！\n(" + treasure.text + "を" + treasure.count + "こ手に入れた)");
-    return;
-  }
-
-  const size = Math.round(fish.size[0] + Math.random() * (fish.size[1] - fish.size[0]));
+// 勝負に勝って、釣り上げたときの処理
+// つかまえたさかなを記録して、お金と料理の材料を受けとる(釣りと、もぐりで使う)
+//   goldRate はお金の倍率
+function recordFish(fish, size, goldRate) {
   // 大きいほど、高く売れる
   const rate = 0.7 + 0.6 * (size - fish.size[0]) / Math.max(1, fish.size[1] - fish.size[0]);
-  const gold = Math.round(fish.gold * rate);
+  const gold = Math.round(fish.gold * rate * goldRate);
   game.gold += gold;
+  // りょうりの材料にも、のこる
+  if (typeof homeData === "function") {
+    const pantry = homeData().pantry;
+    pantry.fish = (pantry.fish || 0) + (fish.monster ? 5 : fish.big ? 3 : 1);
+  }
 
   const book = fishBook();
   const record = book[fish.name] || { count: 0, best: 0 };
@@ -155,18 +397,36 @@ function landFish(fish) {
   record.best = Math.max(record.best, size);
   book[fish.name] = record;
 
-  playEffect("win");
-  let text = fish.name + "が釣れた！　" + size + "cm\n" + gold + "G で売れた。";
-  if (isNew) text += "\n★ はじめてのさかな！　ずかんに登録した。";
-  else if (isBest) text += "\n★ じぶんの新記録！";
-
   // すべてのさかなをそろえたら、ごほうび(1回だけ)
+  let bonus = "";
   if (!game.fishDone && fishCount() === allFishNames().length) {
     game.fishDone = true;
     game.items.book += 3;
-    text += "\n\n【つりめいじん】すべてのさかなをそろえた！\nたつじんの本を3こもらった！";
+    bonus = "【つりめいじん】すべてのさかなをそろえた！\nたつじんの本を3こもらった！";
   }
-  say(text);
+  return { gold: gold, isNew: isNew, isBest: isBest, bonus: bonus };
+}
+
+function catchFish() {
+  const fish = fishing.fish;
+  const size = fishing.size;
+  setFishPhase("caught");
+
+  const result = recordFish(fish, size, 1);
+
+  playEffect("win");
+  let text = fish.name + "が釣れた！　" + size + "cm\n" + result.gold + "G で売れた。";
+  if (fish.big) text = "★ 大物！　★\n" + text;
+  if (fish.shiny) text = "✨ 色ちがいだ！　✨\n" + text;
+  if (fish.monster) {
+    game.items.book += 1;
+    text = "★ 化け物を釣り上げた！　★\n" + text + "\nおなかから、たつじんの本が出てきた！";
+  }
+  if (result.isNew) text += "\n★ はじめてのさかな！　ずかんに登録した。";
+  else if (result.isBest) text += "\n★ じぶんの新記録！";
+  if (result.bonus) text += "\n\n" + result.bonus;
+  updateStatus();
+  fishResult(text);
 }
 
 // すべてのさかなの名前
@@ -194,10 +454,20 @@ function showFishBook() {
       ? "<div>" + name + "　<b>" + record.best + "</b>cm　×" + record.count + "</div>"
       : "<div>？？？？？</div>";
   });
+  // 大物と化け物の記録
+  const specials = Object.keys(book)
+    .filter(function (name) { return !names.includes(name) && !SHELLS.some(function (s) { return s.name === name; }); })
+    .map(function (name) { return "<div>★" + name + "　<b>" + book[name].best + "</b>cm　×" + book[name].count + "</div>"; });
+  // 貝の記録(もぐって、とったもの)
+  const shellList = SHELLS.map(function (s) {
+    const record = book[s.name];
+    return record ? "<div>" + s.name + "　<b>" + record.best + "</b>cm　×" + record.count + "</div>" : "<div>？？？</div>";
+  }).join("");
   const back = function () { closeWindow(); openMenu(); };
   showWindow("", [{ label: "もどる", action: back }], back);
   windowBox.classList.add("full");
-  messageBox.innerHTML = "<h2>さかなずかん　" + fishCount() + " / " + names.length +
+  messageBox.innerHTML = (specials.length ? '<div class="card">大物・化け物・色ちがいの記録' + specials.join("") + "</div>" : "") +
+    '<div class="card">貝の記録' + shellList + "</div><h2>さかなずかん　" + fishCount() + " / " + names.length +
     (game.fishDone ? "　★つりめいじん" : "") + "</h2>" +
     '<div class="card book">' + lines.join("") + "</div>";
 }

@@ -87,8 +87,10 @@ button {
   cursor: pointer;
 }
 
-button:hover {
-  background: #5050ac;
+@media (hover: hover) {
+  button:hover {
+    background: #5050ac;
+  }
 }
 
 button:focus {
@@ -270,4 +272,130 @@ rt {
   columns: 2;
   column-gap: 12px;
   font-size: 12px;
+}
+
+/* ===== タブレット・スマホ(指でさわる画面) ===== */
+
+/* 拡大・文字の選択・引っぱって再読み込みなどの誤操作を防ぐ */
+body.touch {
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.touch #name-input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+body.touch #screen {
+  touch-action: none;
+}
+
+/* 指で押しやすい大きさにする */
+body.touch button {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+body.touch #pad {
+  grid-template-columns: repeat(3, 64px);
+  gap: 6px;
+}
+
+body.touch #pad button {
+  height: 64px;
+  font-size: 18px;
+  touch-action: none;
+}
+
+body.touch #side button {
+  width: 110px;
+  min-height: 60px;
+}
+
+body.touch #panel {
+  height: 220px;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.touch .help {
+  display: none;
+}
+
+/* タブレットの縦向き:ゲームの下に大きなボタン */
+@media (min-width: 700px) and (orientation: portrait) {
+  body.touch #game {
+    max-width: min(100%, calc((100vh - 540px) * 1.36));
+    max-width: min(100%, calc((100dvh - 540px) * 1.36));
+    min-width: 480px;
+  }
+
+  body.touch #controls {
+    max-width: 640px;
+    padding: 0 16px;
+  }
+
+  body.touch #pad {
+    grid-template-columns: repeat(3, 76px);
+  }
+
+  body.touch #pad button {
+    height: 72px;
+  }
+}
+
+/* タブレットの横向き:ゲームの左右にボタン(両手の親指で操作できる) */
+@media (min-width: 900px) and (min-height: 600px) and (orientation: landscape) {
+  body.touch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body.touch #game {
+    width: min(calc(100vw - 500px), calc((100vh - 300px) * 1.36));
+    width: min(calc(100vw - 500px), calc((100dvh - 300px) * 1.36));
+    min-width: 440px;
+    max-width: 800px;
+    flex: none;
+  }
+
+  /* ボタンは画面の左下と右下に固定する */
+  body.touch #controls {
+    display: contents;
+  }
+
+  body.touch #pad,
+  body.touch #side {
+    position: fixed;
+    bottom: calc(40px + env(safe-area-inset-bottom));
+  }
+
+  body.touch #pad {
+    left: calc(12px + env(safe-area-inset-left));
+  }
+
+  body.touch #side {
+    right: calc(12px + env(safe-area-inset-right));
+    gap: 16px;
+  }
+}
+
+/* 管理者パスワードの入力らん */
+.answer-input {
+  width: 4.5em;
+  padding: 6px;
+  font-size: 16px;
+  font-family: inherit;
+}
+#window.full #choices .answer-input {
+  width: auto;
 }
