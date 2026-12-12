@@ -251,7 +251,7 @@ const ROUND_POWER = 0.35;   // 1周ごとに、敵が強くなる割合
 // 2周目からは、敵を強くして、もらえる物もふやす
 function roundEnemy(enemy) {
   const round = game.round || 0;
-  if (!round) return enemy;
+  if (!round || enemy.hunt) return enemy;  // 大物は、仲間の強さに合わせてあるので、そのまま
   const power = 1 + ROUND_POWER * round;
   return Object.assign({}, enemy, {
     hp: Math.round(enemy.hp * power),

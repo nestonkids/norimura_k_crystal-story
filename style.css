@@ -409,3 +409,98 @@ body.touch .help {
   max-height: 55vh;
   margin: 0 auto;
 }
+
+/* 画面の横の選択肢(sidemenu.js) */
+#side-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  z-index: 5;
+}
+
+#side-menu.hidden {
+  display: none;
+}
+
+#side-menu button {
+  flex: none;
+  min-height: 48px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+#side-menu button.now {
+  background: #c77d16;
+  border-color: #ffe27a;
+}
+
+/* 横に場所がないときは、ゲーム画面を左によせて、場所を作る */
+body.side-on #game {
+  min-width: 0 !important;
+  max-width: min(640px, calc(100vw - 196px)) !important;
+  margin: 0 180px 0 0;
+}
+
+/* ===== タブレットの操作(tablet.js) ===== */
+
+#pad .pad-corner,
+#full-button {
+  display: none;
+}
+
+body.touch #pad {
+  touch-action: none;
+  user-select: none;
+}
+
+body.touch #pad .pad-corner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6a6ab8;
+  font-size: 22px;
+}
+
+body.touch #full-button {
+  display: block;
+}
+
+body.touch #side #full-button {
+  min-height: 44px;
+}
+
+/* 戦いや釣りのときは、十字キーをかくす */
+body.touch.fighting #pad {
+  visibility: hidden;
+}
+
+/* 選択肢を大きく、間をあける */
+body.touch #choices {
+  gap: 10px;
+}
+
+body.touch #choices button {
+  min-height: 52px;
+  padding: 8px 16px;
+  font-size: 16px;
+}
+
+body.touch.fighting #choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+body.touch #side-menu button {
+  min-height: 58px;
+  font-size: 16px;
+}
+
+/* タブレットの縦向きは、右のボタンを2列にする(画面からはみ出さないように) */
+@media (min-width: 600px) and (orientation: portrait) {
+  body.touch #side {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

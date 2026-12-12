@@ -88,6 +88,7 @@ function adminMenu(message) {
   if (window.GAME_MODE) {
     options.push({ label: "戦を起こす", action: function () { closeWindow(); startWar(); } });
   }
+  options.push({ label: "クリア後の遊びを開く", action: function () { game.afterUnlocked = true; adminDone("クリア後の遊びを開いた。"); } });
   options.push({ label: "とじる", action: closeWindow });
   showWindow(message || "管理者メニュー", options, closeWindow);
   windowBox.classList.add("full");

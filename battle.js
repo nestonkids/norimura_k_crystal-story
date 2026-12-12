@@ -139,6 +139,13 @@ function damageEnemy(member, target, power, element) {
   if (weak) damage *= WEAK_RATE;
   target.hp = Math.max(0, target.hp - damage);
   target.flash = performance.now() + 350;
+  // 会心や弱点は、専用の音と光
+  if (critical) {
+    playEffect("critical");
+    flashScreen();
+  } else if (weak) {
+    playEffect("weak");
+  }
   const spot = enemySpot(battle.enemies.indexOf(target));
   const color = weak ? ELEMENTS[element].color : critical ? "#ffe27a" : "#fff";
   addPopup(spot.x, spot.y - 20, String(damage), color);
@@ -361,7 +368,8 @@ async function enemyAttack(enemy, title, targets, power, big) {
   // 敵が前に飛び出してくる
   enemy.attackStart = performance.now();
   await wait(big ? 450 : 260);
-  playEffect("hurt");
+  playEffect(big ? "boom" : "hurt");
+  if (big) flashScreen();
   battle.shake = performance.now() + (big ? 600 : 300);
   for (const target of targets) {
     addEffect(big ? "burst" : "slash", partyCenter(target), 400, { color: "#ff5050" });
@@ -409,6 +417,7 @@ function winBattle() {
       if (QUESTS[id].enemy === enemy.id) game.quests[id].count++;
     }
   }
+  gold += Math.round(gold * charmLevel("luck") * 0.1);  // 福のお守り
   game.gold += gold;
   game.wins++;
   battle.active = null;
@@ -416,6 +425,9 @@ function winBattle() {
   battle.won = performance.now();
 
   const lines = ["勝利！　経験値 " + exp + "　" + gold + "G を手に入れた。"];
+  // 大物狩りの落とし物
+  const dropText = huntDrop(battle.enemies);
+  if (dropText) lines.push(dropText);
 
   // 経験値を配ってレベルアップ
   const levelUps = [];   // レベルが上がった仲間
@@ -460,7 +472,7 @@ function winBattle() {
   const friend = battle.enemies[Math.floor(Math.random() * battle.enemies.length)].id;
   const chance = game.pet ? PET_CHANGE_CHANCE : PET_CHANCE;
   const petsAllowed = !window.GAME_MODE || window.GAME_MODE.pets;
-  const wantsToJoin = petsAllowed && friend !== "golden" && !bossThing && !tower && friend !== game.pet && Math.random() < chance;
+  const wantsToJoin = petsAllowed && friend !== "golden" && !ENEMIES[friend].hunt && !bossThing && !tower && friend !== game.pet && Math.random() < chance;
 
   say(lines.join("\n"), function () {
     endBattle();
@@ -499,8 +511,15 @@ function loseBattle() {
     return;
   }
   const tower = battle.tower;
+  const hunting = battle.enemies[0].data.hunt;
   say("みんな、つかれて動けなくなってしまった……", function () {
     endBattle();
+    // 大物狩りで負けても、お金はへらない
+    if (hunting) {
+      healAll();
+      say("ざんねん！　強くなって、また挑戦しよう。\n(お金は、へらなかったよ)");
+      return;
+    }
     // とうの中なら、お金はへらずに、とうの入口にもどるだけ
     if (tower) {
       healAll();

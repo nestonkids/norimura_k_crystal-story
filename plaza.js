@@ -256,6 +256,7 @@ function taikoPosition() {
 }
 
 function hitTaiko() {
+  playEffect("taiko");
   const far = Math.abs(taikoPosition() - 0.5);
   plaza.hitAt = performance.now();
   if (far < 0.05) {

@@ -72,8 +72,9 @@ function stat(member, key) {
 }
 function maxHp(member) { return stat(member, "hp"); }
 function maxMp(member) { return stat(member, "mp"); }
-function attackPower(member) { return stat(member, "atk") + (game ? game.gear * 4 : 0); }
-function defensePower(member) { return stat(member, "def") + (game ? game.gear * 3 : 0); }
+// お守り(after.js)の分も足す
+function attackPower(member) { return stat(member, "atk") + (game ? game.gear * 4 + charmLevel("power") * 6 : 0); }
+function defensePower(member) { return stat(member, "def") + (game ? game.gear * 3 + charmLevel("guard") * 5 : 0); }
 
 // 次のレベルに必要な経験値
 function needExp(level) {
@@ -432,7 +433,9 @@ function changeMap(mapIndex, x) {
 
 // 人や物にぶつかったときの処理
 function touch(thing) {
-  if (thing.type === "npc") {
+  if (thing.type === "superpond") {
+    openSuperPond();
+  } else if (thing.type === "npc") {
     say(withNames(thing.text));
   } else if (thing.type === "inn") {
     openInn(thing);
@@ -583,6 +586,8 @@ function openMenu() {
   const ready = myMissions().some(missionReady);
   options.splice(1, 0, { label: ready ? "★ミッション" : "ミッション", action: function () { showMissions(); } }, { label: "称号", action: showTitles });
   if (storyCleared()) options.splice(3, 0, { label: "次の周へ", action: askNextRound });
+  options.splice(3, 0, { label: "博物館", action: function () { openMuseum(); } });
+  if (afterUnlocked()) options.splice(3, 0, { label: "クリア後の遊び", action: function () { openAfter(); } });
   if (typeof homeUnlocked === "function" && homeUnlocked()) options.splice(1, 0, { label: "おうちに帰る", action: enterHome });
   // 戦国武将モードには、おねがいと名前の変更がない
   if (window.GAME_MODE) {
@@ -859,6 +864,10 @@ function frame(time) {
     drawTitle(ctx, time);
   } else if (battle) {
     drawBattleScreen(time);
+  } else if (typeof museum !== "undefined" && museum) {
+    drawMuseumScreen(time);
+  } else if (typeof after !== "undefined" && after) {
+    drawAfterScreen(time);
   } else if (typeof plaza !== "undefined" && plaza) {
     drawPlazaScreen(time);
   } else if (typeof ranch !== "undefined" && ranch) {
@@ -950,7 +959,9 @@ function drawField(time) {
 
 function drawThing(thing, px, py, time) {
   const bounce = Math.sin(time / 300 + thing.x) > 0.6 ? 1 : 0;
-  if (thing.type === "chest") {
+  if (thing.type === "superpond") {
+    drawSuperPond(px, py, time);
+  } else if (thing.type === "chest") {
     drawChest(ctx, px, py);
   } else if (thing.type === "inn" || thing.type === "shop") {
     drawSign(ctx, thing.type, px, py);
@@ -999,6 +1010,8 @@ function showTitle() {
   if (typeof diving !== "undefined") diving = null;
   if (typeof ranch !== "undefined") ranch = false;
   if (typeof plaza !== "undefined") plaza = null;
+  if (typeof after !== "undefined") after = null;
+  if (typeof museum !== "undefined") museum = null;
   game = null;
   walk = null;
   applyNames();

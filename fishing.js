@@ -15,7 +15,7 @@ const FISH_BY_MAP = {
   ],
   2:  [ // こだまのどうくつ
     { name: "ひかりドジョウ", weight: 45, gold: 15, size: [8, 20],  limit: 1300 },
-    { name: "メクラエビ",   weight: 40, gold: 25,  size: [4, 9],    limit: 1100 },
+    { name: "どうくつエビ", weight: 40, gold: 25,  size: [4, 9],    limit: 1100 },
     { name: "ほらあなナマズ", weight: 13, gold: 80, size: [40, 80], limit: 900 },
     { name: "水晶ウオ",     weight: 2,  gold: 300, size: [15, 30],  limit: 650 }
   ],
@@ -102,8 +102,18 @@ function catchSchool() {
 }
 
 // 古い記録でも動くように、記録帳を用意する
+// 前の名前(記録の引きつぎだけに使う)
+const OLD_SHRIMP = "\u30e1\u30af\u30e9\u30a8\u30d3";
+
 function fishBook() {
   if (!game.fishBook) game.fishBook = {};
+  // 名前を変えたエビの、前の記録を引きつぐ
+  for (const key of Object.keys(game.fishBook)) {
+    if (key.endsWith(OLD_SHRIMP)) {
+      game.fishBook[key.replace(OLD_SHRIMP, "どうくつエビ")] = game.fishBook[key];
+      delete game.fishBook[key];
+    }
+  }
   return game.fishBook;
 }
 
@@ -113,6 +123,7 @@ let fishingToken = 0;  // 古いタイマーを無視するための番号
 // 水にぶつかったとき
 function startFishing() {
   heldDirection = null;
+  superPond = false;
   if (!FISH_BY_MAP[game.map]) {
     say("ここの水には、さかなはいないみたい。");
     return;
@@ -126,6 +137,7 @@ function startFishing() {
 
 // 釣り画面をとじて、地図にもどる
 function endFishing() {
+  superPond = false;
   fishingToken++;
   fishing = null;
   playMusic(MAPS[game.map].music);
@@ -152,6 +164,7 @@ function fishResult(text) {
 // 釣り糸をたらして、ヒットを待つ
 function castLine() {
   if (game.arcade) game.castsLeft--;
+  playEffect("splash");
   const token = ++fishingToken;
   const fish = pickFish();
   fishing = {
@@ -202,7 +215,7 @@ function castLine() {
       return;
     }
     // さかなのかわりに、ものが釣れることもある
-    if (Math.random() < TREASURE_CHANCE) {
+    if (!superPond && Math.random() < TREASURE_CHANCE) {
       catchTreasure();
     } else {
       startFishFight();
@@ -226,6 +239,7 @@ const RUSH_CHANCE = 0.4;      // 大あばれを予告する確率
 //   stamina=元気　power=糸の張りやすさ　turns=この回数でにげる
 //   surprise=予告なしで大あばれする確率　rank=絵の大きさ
 function fishStrength(fish) {
+  if (fish.super) return { stamina: 150, power: 1.3, turns: 32, surprise: 0.1, rank: 2 };
   if (fish.monster) return { stamina: 140, power: 1.25, turns: 30, surprise: 0.1, rank: 1.7 };
   if (fish.big)     return { stamina: 110, power: 1.2,  turns: 19, surprise: 0.08,  rank: 1.45 };
   if (fish.weight >= 30) return { stamina: 60,  power: 1.0,  turns: 6,  surprise: 0,    rank: 0.75 };
@@ -254,6 +268,10 @@ async function startFishFight() {
   let intro = fish.name + "との勝負だ！";
   if (fish.big) intro = "すごい引きだ……！　" + intro;
   if (fish.monster) intro = "水面が大きくゆれた……！　化け物だ！\n" + intro;
+  if (fish.super) {
+    intro = "池全体が、うなりを上げた……！！\n超・化け物があらわれた！\n" + fish.name + "との勝負だ！";
+    playEffect("boom");
+  }
   await tell(intro + "\n元気を0にすれば勝ち。糸を張りすぎると切れるぞ。", 1500);
   askFishCommand();
 }
@@ -376,6 +394,7 @@ function catchTreasure() {
 
 // かかる相手を決める。たまに、大物や化け物になる
 function pickFish() {
+  if (superPond) return pickSuperFish();  // ふしぎな池
   return maybeShiny(pickSizedFish());
 }
 
@@ -451,8 +470,13 @@ function catchFish() {
   if (fish.big) text = "★ 大物！　★\n" + text;
   if (fish.shiny) text = "✨ 色ちがいだ！　✨\n" + text;
   if (fish.monster) {
-    game.items.book += 1;
-    text = "★ 化け物を釣り上げた！　★\n" + text + "\nおなかから、たつじんの本が出てきた！";
+    const books = fish.super ? 3 : 1;
+    game.items.book += books;
+    text = "★ " + (fish.super ? "超・化け物" : "化け物") + "を釣り上げた！　★\n" + text + "\nおなかから、たつじんの本が" + books + "こ出てきた！";
+    if (fish.super) {
+      const painting = gainPainting();
+      if (painting) text += "\n" + painting;
+    }
   }
   if (result.isNew) text += "\n★ はじめてのさかな！　ずかんに登録して、墨絵もふえた。";
   else if (result.isBest) text += "\n★ じぶんの新記録！";

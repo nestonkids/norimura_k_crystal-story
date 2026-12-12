@@ -108,15 +108,3 @@ canvas.addEventListener("pointerdown", function (event) {
   tapGoal = { x: x, y: y };
   if (!walk) continueTapWalk();
 });
-
-// 画面のボタンは、指をすべらせて方向を変えられるようにする
-// (指で押すと、動かしても最初のボタンに知らせが来るので、指の下にあるボタンを調べる)
-document.getElementById("pad").addEventListener("pointermove", function (event) {
-  if (event.pointerType !== "touch" || event.buttons === 0) return;
-  const under = document.elementFromPoint(event.clientX, event.clientY);
-  // ボタンのすき間では、そのまま歩きつづける
-  if (under && under.closest("#pad button")) {
-    const direction = under.closest("#pad button").dataset.dir;
-    if (direction !== heldDirection) press(direction);
-  }
-});

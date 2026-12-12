@@ -4,12 +4,13 @@
 // 形: fish=ふつうの魚 / long=ほそ長い / shrimp=エビ / ray=エイ / whale=クジラ / jelly=クラゲ / seahorse=タツノオトシゴ
 const FISH_LOOKS = {
   "メダカ": ["fish", "#c8b060"], "フナ": ["fish", "#8c9a70"], "コイ": ["long", "#c86848"], "金色のコイ": ["long", "#f0c028"],
-  "ひかりドジョウ": ["long", "#d8e870"], "メクラエビ": ["shrimp", "#f0b8b0"], "ほらあなナマズ": ["long", "#6a5a6a"], "水晶ウオ": ["fish", "#a8ecf8"],
+  "ひかりドジョウ": ["long", "#d8e870"], "どうくつエビ": ["shrimp", "#f0b8b0"], "ほらあなナマズ": ["long", "#6a5a6a"], "水晶ウオ": ["fish", "#a8ecf8"],
   "オアシスフナ": ["fish", "#60b890"], "さばくナマズ": ["long", "#c09050"], "ミラージュウオ": ["fish", "#e890d0"], "たいようマグロ": ["fish", "#ff8030"],
   "こおりワカサギ": ["fish", "#c8e8ff"], "ゆきイワナ": ["fish", "#90a8c8"], "オーロラマス": ["fish", "#70e0b0"], "こおりのヌシ": ["long", "#5890e0"],
   "アジ": ["fish", "#7898b0"], "タイ": ["fish", "#f06868"], "カツオ": ["fish", "#405890"], "マグロ": ["fish", "#303868"], "にじいろクジラ": ["whale", "#b080e0"],
   "ほしくずメダカ": ["fish", "#b0a0ff"], "ながれぼしウオ": ["long", "#70c8ff"], "ほしぞらエイ": ["ray", "#4848a0"], "天のりゅうぐう": ["long", "#f0f0ff"],
   "化けナマズ大王": ["long", "#503868"], "大海ヘビのウネル": ["serpent", "#2f9c78"], "ばけダコ入道": ["tako", "#d85878"], "いたずらカッパ": ["kappa", "#58a848"],
+  "超・ぬまのナマズ神": ["long", "#7a2038"], "超・七色の大海ヘビ": ["serpent", "#9040e0"], "超・星のみこみダコ": ["tako", "#3040a8"], "超・黄金のカッパ仙人": ["kappa", "#e0a810"],
   "ねがいコイ": ["long", "#ff90a8"], "ひかりのタツノオトシゴ": ["seahorse", "#ffd860"], "ゆめクラゲ": ["jelly", "#c0a0f8"], "ねがいのさかな": ["fish", "#ffe890"]
 };
 
@@ -24,10 +25,17 @@ function drawFishingScreen(time) {
   if (fishing.shake > now) ctx.translate(Math.random() * 8 - 4, Math.random() * 8 - 4);
 
   drawFishingBackground(map, time);
-  drawManyFish(time);
+  // ふしぎな池は、むらさき色で、ほかのさかなはいない
+  if (superPond) box(ctx, "rgba(70,10,110,0.55)", -8, -8, VIEW_W + 16, VIEW_H + 16);
+  else drawManyFish(time);
   const fish = fishPosition(time, now);
   drawAngler(now);
   drawFishingLine(fish, time, now);
+  if (fishing.fish.super && fishing.phase !== "wait") {
+    for (let i = 0; i < 3; i++) {
+      oval(ctx, "rgba(255,60,200," + (0.1 + 0.08 * Math.sin(time / 120 + i)) + ")", fish.x, fish.y, fish.size * (0.6 + i * 0.2), fish.size * (0.45 + i * 0.15));
+    }
+  }
   // 化け物のまわりには、あやしい光
   if (fishing.fish.monster && fishing.phase === "fight") {
     oval(ctx, "rgba(160,60,220," + (0.22 + 0.1 * Math.sin(time / 150)) + ")", fish.x, fish.y, fish.size * 0.8, fish.size * 0.6);

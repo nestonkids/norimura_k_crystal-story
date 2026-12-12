@@ -156,7 +156,7 @@ function gainPainting() {
 
 // 墨絵にできるさかな(ふつうのさかなと、化け物)
 function paintableFish() {
-  return allFishNames().concat(FISH_MONSTERS);
+  return allFishNames().concat(FISH_MONSTERS, SUPER_FISH.map(function (f) { return f.name; }));
 }
 
 // つかまえたことがあるか(大物や色ちがいでもよい)

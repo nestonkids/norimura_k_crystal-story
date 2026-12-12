@@ -42,6 +42,7 @@ async function startWar() {
     result: null
   };
   playMusic("boss");
+  playEffect("horagai");
   startTransition("boss", war.enemyName);
   await tell("ほら貝の音がひびく！　戦じゃ！\n" + war.enemyName + "が、せめてきた！", 1500);
   askWarPlan();
