@@ -13,7 +13,12 @@
     .pad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; max-width: 320px; margin: 0 auto; }
     .pad button { min-height: 64px; font-size: 20px; touch-action: none; }
     .pad span { grid-column: 1 / 3; }
-    .hidden { display: none; }
+    .pad .ougi { grid-column: 1 / 3; min-height: 48px; opacity: 0.45; }
+    .pad .ougi.full { opacity: 1; background: #c77d16; border-color: #ffe27a; }
+    #duel button.hidden, .hidden { display: none; }
+    /* 全画面のとき */
+    #duel:fullscreen { max-width: none; overflow: auto; padding: 8px; background: #0c0814; }
+    #duel:fullscreen canvas { width: min(100%, 105vh); margin: 0 auto; }
   </style>
 </head>
 <body>
@@ -22,10 +27,24 @@
 
     <!-- 遊び方を選ぶボタン -->
     <div id="menu" class="row">
+      <button id="serious">真剣勝負：しない（3本勝負）</button>
+      <button id="rush">勝ち抜き戦</button>
       <button data-mode="0">ひとりで(よわい)</button>
       <button data-mode="1">ひとりで(ふつう)</button>
       <button data-mode="2">ひとりで(つよい)</button>
       <button data-mode="two">ふたりで対戦</button>
+      <button id="full">全画面</button>
+    </div>
+
+    <div class="row">
+      <button id="next" class="hidden">次の相手へ</button>
+      <button id="quit" class="hidden">やめる</button>
+    </div>
+
+    <!-- 名刀えらび -->
+    <div class="row">
+      <button id="sword0"></button>
+      <button id="sword1"></button>
     </div>
 
     <!-- 指で操作するボタン(左が1人目、右が2人目) -->
@@ -34,19 +53,38 @@
         <span>赤の侍</span>
         <button data-key="left">◀</button><button data-key="right">▶</button>
         <button data-key="guard">ふせぐ</button><button data-key="attack">きる</button>
+        <button data-key="ougi" class="ougi">奥義</button>
       </div>
       <div class="pad hidden" id="pad1">
         <span>青の侍</span>
         <button data-key="left">◀</button><button data-key="right">▶</button>
         <button data-key="attack">きる</button><button data-key="guard">ふせぐ</button>
+        <button data-key="ougi" class="ougi">奥義</button>
       </div>
     </div>
 
-    <p>先に3本とったほうの勝ち。「きる」は少し構えてから出るよ。<br>
+    <p>先に3本とったほうの勝ち。「真剣勝負」は、一太刀で決まる。「きる」は少し構えてから出るよ。<br>
     当たる直前に「ふせぐ」と、はじき返して相手がよろける。ふせぎ続けると、構えがくずれる。<br>
+    同時に切ると「つばぜり合い」、「きる」を連打して押し勝とう。ぎりぎりで下がると「見切り」。<br>
+    真剣勝負は、「勝負！」の前にあわてて「きる」を押すと、すきができる。<br>
+    <b>名刀</b>：刀のボタンを押すと持ちかえる(次の勝負から)。青の刀は、ふたりで対戦のとき使う。<br>
+    <b>勝ち抜き戦</b>：戦い方の違う5人に、2本先取で挑む。<br>
+    <b>奥義</b>：戦っていると気合がたまる(はじき・見切り・打ち合いで、もっと早く)。満タンで「奥義」(H / ; キー)。ふつうにはふせげないが、構えている間に切るか、直前にはじくか、下がれば止められる。<br>
+    <b>殺陣の型</b><br>
+    止まって「きる」：袈裟斬り → 逆袈裟 → 唐竹割り<br>
+    前に進みながら：突き → 二段突き → 三段突き<br>
+    下がりながら：引き胴 → 横一文字 → 燕返し<br>
+    ふせぎながら「きる」：抜き胴　　よろけた相手に「きる」：居合一閃<br>
+    「ふせぐ」を長く押す：霞の構え　→「きる」で霞斬り(速くて遠くまでとどき、体がかすんで見えにくい)<br>
+    (→ は、続けて「きる」を押すと出る)<br>
     キー： 赤 = A・D で動く / F きる / G ふせぐ　　青 = ←→ で動く / K きる / L ふせぐ<br>
     <a href="index.html" style="color:#9cf">光晶伝説のタイトルへもどる</a></p>
   </div>
+  <script src="duelsound.js"></script>
+  <script src="duelart.js"></script>
+  <script src="duelcuts.js"></script>
   <script src="duel.js"></script>
+  <script src="duelrush.js"></script>
+  <script src="duelsword.js"></script>
 </body>
 </html>
