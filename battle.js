@@ -533,8 +533,9 @@ function loseBattle() {
     }
     game.gold = Math.floor(game.gold / 2);
     healAll();
-    game.x = 0;
-    game.y = 6;
+    const start = MAPS[game.map].start || { x: 0, y: 6 };  // 木の間から入る場所は、入口がちがう
+    game.x = start.x;
+    game.y = start.y;
     updateStatus();
     say("気がつくと、この場所の入口にいた。\n（持っていたお金が半分になった）");
   });

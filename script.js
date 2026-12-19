@@ -602,6 +602,13 @@ function openMenu() {
   options.splice(3, 0, { label: "博物館", action: function () { openMuseum(); } });
   if (afterUnlocked()) options.splice(3, 0, { label: "クリア後の遊び", action: function () { openAfter(); } });
   if (typeof homeUnlocked === "function" && homeUnlocked()) options.splice(1, 0, { label: "おうちに帰る", action: enterHome });
+  // 電車と飛行機(vehicle.js)
+  if (typeof openVehicle === "function") {
+    options.push({ label: "電車に乗る", action: function () { openVehicle("train"); } });
+    options.push({ label: "飛行機に乗る", action: function () { openVehicle("plane"); } });
+  }
+  // 宇宙や異世界(worlds.js)
+  if (typeof openWorlds === "function") options.push({ label: "別の世界へ", action: openWorlds });
   // 戦国武将モードには、おねがいと名前の変更がない
   if (window.GAME_MODE) {
     for (let i = options.length - 1; i >= 0; i--) {
@@ -614,7 +621,7 @@ function openMenu() {
 
 // ボタンが多くて見づらいので、にているものは1つにまとめる
 const MENU_GROUPS = [
-  { label: "ぼうけん ▶", items: ["おねがい", "博物館", "お楽しみ広場", "どうぶつ小屋", "次の周へ"] },
+  { label: "ぼうけん ▶", items: ["別の世界へ", "電車に乗る", "飛行機に乗る", "おねがい", "博物館", "お楽しみ広場", "どうぶつ小屋", "次の周へ"] },
   { label: "仲間 ▶",     items: ["編成", "名前を変える", "称号"] },
   { label: "ずかん ▶",   items: ["ずかん", "さかなずかん", "墨絵ずかん"] },
   { label: "せってい ▶", items: ["戦いの速さ", "記録する", "タイトルへ"] }
@@ -968,6 +975,7 @@ function updateStatus() {
   let goal = "ぬしを探して静めよう";
   if (game.map === 0) goal = "準備ができたら東(右)へ";
   else if (isBossCleared(game.map)) goal = !MAPS[game.map + 1] || MAPS[game.map + 1].secret ? "すべてを取りもどした！　ちょうせんのとうへ" : "東(右)の出口へ進もう";
+  if (MAPS[game.map].secret && isBossCleared(game.map)) goal = "ゆっくり見てまわろう";
 
   status.textContent = (game.round ? "【" + (game.round + 1) + "周目】" : "") + MAPS[game.map].name + "　お金 " + game.gold + "G　かけら " + crystalCount() + "/5\n目的：" + goal;
 }
@@ -978,6 +986,8 @@ function frame(time) {
     drawTitle(ctx, time);
   } else if (battle) {
     drawBattleScreen(time);
+  } else if (typeof ride !== "undefined" && ride) {
+    drawRide(time);
   } else if (typeof museum !== "undefined" && museum) {
     drawMuseumScreen(time);
   } else if (typeof after !== "undefined" && after) {
@@ -1162,6 +1172,7 @@ function showTitle() {
   if (!window.GAME_MODE) {
     options.push({ label: "つり大会", action: showTourney });
     options.push({ label: "大将れんぞく勝負", action: showRush });
+    options.push({ label: "長編の物語 ▶", action: showLongStories });
     options.push({ label: "ラムねっちん", action: function () { location.href = "ramune.html"; } });
   }
   // もう1つのゲームモードへ
@@ -1188,6 +1199,15 @@ function mainStoryCleared() {
   });
   if (cleared) localStorage.setItem(KEY, "1");
   return cleared;
+}
+
+// 長編の物語(long.html)を選ぶ
+function showLongStories() {
+  const options = [["忍びの道", "ninja"], ["大海原の宝", "pirate"], ["おかしの国", "sweets"], ["星めぐりの旅", "star"], ["時の旅人", "time"]].map(function (story) {
+    return { label: story[0], action: function () { location.href = "long.html?story=" + story[1]; } };
+  });
+  options.push({ label: "もどる", action: showTitle });
+  showWindow("どの長編を遊ぶ？(どれも全10章)", options, showTitle);
 }
 
 function startNewGame() {

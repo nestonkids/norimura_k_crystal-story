@@ -10,7 +10,13 @@ const BEAST_ENEMY_POWER = [
   { hp: 72,  atk: 29, def: 8,  exp: 38,  gold: 24 },  { hp: 95,  atk: 30, def: 15, exp: 46,  gold: 28 },
   { hp: 125, atk: 40, def: 14, exp: 74,  gold: 42 },  { hp: 115, atk: 40, def: 12, exp: 72,  gold: 42 },
   { hp: 170, atk: 51, def: 18, exp: 118, gold: 62 },  { hp: 188, atk: 52, def: 20, exp: 128, gold: 66 },
-  { hp: 225, atk: 62, def: 23, exp: 195, gold: 88 },  { hp: 260, atk: 66, def: 30, exp: 220, gold: 100 }
+  { hp: 225, atk: 62, def: 23, exp: 195, gold: 88 },  { hp: 260, atk: 66, def: 30, exp: 220, gold: 100 },
+  // ここから先は、長編だけ
+  { hp: 340, atk: 74, def: 32, exp: 300, gold: 115 },  { hp: 380, atk: 78, def: 34, exp: 340, gold: 125 },
+  { hp: 440, atk: 84, def: 36, exp: 420, gold: 140 },  { hp: 480, atk: 88, def: 38, exp: 470, gold: 150 },
+  { hp: 560, atk: 96, def: 40, exp: 600, gold: 175 },  { hp: 600, atk: 100, def: 42, exp: 660, gold: 190 },
+  { hp: 700, atk: 108, def: 44, exp: 820, gold: 220 }, { hp: 750, atk: 112, def: 46, exp: 900, gold: 235 },
+  { hp: 850, atk: 120, def: 48, exp: 1100, gold: 270 },{ hp: 900, atk: 124, def: 50, exp: 1200, gold: 290 }
 ];
 // ぬしは、場所2〜6に1体ずつ
 const BEAST_BOSS_POWER = [
@@ -18,7 +24,13 @@ const BEAST_BOSS_POWER = [
   { hp: 1600, atk: 50, def: 14, exp: 230,  gold: 160 },
   { hp: 3000, atk: 70, def: 18, exp: 500,  gold: 260 },
   { hp: 5000, atk: 88, def: 24, exp: 950,  gold: 420 },
-  { hp: 8500, atk: 104, def: 30, exp: 2500, gold: 1500 }
+  { hp: 8500, atk: 104, def: 30, exp: 2500, gold: 1500 },
+  // ここから先は、長編だけ
+  { hp: 11000, atk: 116, def: 34, exp: 3500, gold: 1800 },
+  { hp: 13500, atk: 126, def: 38, exp: 4500, gold: 2200 },
+  { hp: 16500, atk: 136, def: 42, exp: 6000, gold: 2600 },
+  { hp: 20000, atk: 146, def: 46, exp: 8000, gold: 3000 },
+  { hp: 26000, atk: 158, def: 52, exp: 12000, gold: 6000 }
 ];
 
 // ----- 地図の上の、物の置き場所(場所ごと) -----
@@ -59,6 +71,30 @@ function beastThings(index, place, story) {
   return things.concat(chests[index]);
 }
 
+// 長編(7か所より多い)用:本編の地図で、人や宝箱があった場所に置く
+function longThings(index, place, story) {
+  const original = MAPS[index].things;
+  const boss = original.find(function (thing) { return thing.type === "boss"; });
+  const spots = original.filter(function (thing) {
+    return thing.type !== "boss" && thing.type !== "superpond" && thing.type !== "secretdoor";
+  }).map(function (thing) { return { x: thing.x, y: thing.y }; });
+  const things = [];
+  if (place.boss) things.push(Object.assign({ type: "boss", enemy: "beastBoss" + index, x: boss.x, y: boss.y }, place.boss.scene));
+  // 大事な順に、空いている場所へ置く(足りない分は置かない)
+  const wanted = [];
+  if (place.join) wanted.push({ type: "join", member: place.join.member, text: place.join.text });
+  if (place.npc) wanted.push({ type: "npc", look: story.villager, text: place.npc });
+  wanted.push({ type: "inn", price: index * 10 });
+  wanted.push({ type: "shop", goods: ["herb", "honey", "water", "power", "guard", "life", "magic", "book"].slice(0, index === 0 ? 3 : 8), gear: index + 1 });
+  wanted.push({ type: "chest", item: index < 5 ? "life" : "book", count: 2 });
+  wanted.push({ type: "chest", item: "honey", count: 3 });
+  wanted.push({ type: "chest", item: "water", count: 4 });
+  wanted.forEach(function (thing, i) {
+    if (spots[i]) things.push(Object.assign(thing, spots[i]));
+  });
+  return things;
+}
+
 // ----- 物語を組み立てる -----
 function setupBeastMode(story) {
   // script.js などが、ここを見て動き方を変える
@@ -66,7 +102,7 @@ function setupBeastMode(story) {
     saveKey: story.saveKey,   // セーブは本編と別にする
     canRename: false,
     pets: false,
-    clearMap: 5,              // この場所のぬしを静めると、クリア
+    clearMap: story.places.length - 1,  // この場所のぬしを静めると、クリア
     titleMessage: story.titleMessage,
     opening: story.opening,
     status: function () {
@@ -76,7 +112,8 @@ function setupBeastMode(story) {
       return (game.round ? "【" + (game.round + 1) + "周目】" : "") + MAPS[game.map].name + "　お金 " + game.gold + "G\n目的：" + goal;
     },
     menuExtra: function () {
-      return "<span>晴らした場所 <b>" + [1, 2, 3, 4, 5].filter(isBossCleared).length + "/5</b></span>";
+      const bosses = MAPS.map(function (map, i) { return i; }).slice(1, story.places.length);
+      return "<span>晴らした場所 <b>" + bosses.filter(isBossCleared).length + "/" + bosses.length + "</b></span>";
     },
     onStep: function () { return false; },
     drawTitle: function (c, time, appear) { drawBeastTitle(c, time, appear, story); }
@@ -106,7 +143,7 @@ function setupBeastMode(story) {
     }
     return {
       name: place.name, colors: place.colors, sky: place.sky, music: place.music,
-      enemies: ids, talk: place.talk || [], things: beastThings(index, place, story),
+      enemies: ids, talk: place.talk || [], things: (story.places.length > 6 ? longThings : beastThings)(index, place, story),
       tiles: MAPS[index].tiles, dark: false  // 地形は本編の地図を借りる
     };
   });
