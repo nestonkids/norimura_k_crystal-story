@@ -19,6 +19,11 @@ function pickSuperFish() {
 // 池を、はじまりの場所に置く
 MAPS[0].things.push({ x: 8, y: 9, type: "superpond" });
 
+// まだ出てこないものか調べる(ふしぎな池と隠し入口は、クリア後にあらわれる)
+function isHiddenThing(thing) {
+  return (thing.type === "superpond" || thing.type === "secretdoor") && !afterUnlocked();
+}
+
 function openSuperPond() {
   heldDirection = null;
   superPond = true;

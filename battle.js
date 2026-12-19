@@ -106,6 +106,9 @@ function askCommand() {
     options.push({ label: "にげる", action: runAway });
   }
 
+  // ゲージが満タンなら、ひっさつを選べる(finisher.js)
+  if (gaugeFull()) options.unshift({ label: "★みんなでひっさつ！", action: useFinisher });
+
   let text = MEMBERS[member.id].name + "はどうする？";
   if (battle.charging) text = "ぬしが力をためている！　ぼうぎょのチャンス！\n" + text;
   showWindow(text, options);
@@ -139,6 +142,7 @@ function damageEnemy(member, target, power, element) {
   if (weak) damage *= WEAK_RATE;
   target.hp = Math.max(0, target.hp - damage);
   target.flash = performance.now() + 350;
+  addGauge(GAUGE_ATTACK);
   // 会心や弱点は、専用の音と光
   if (critical) {
     playEffect("critical");
@@ -378,6 +382,7 @@ async function enemyAttack(enemy, title, targets, power, big) {
     if (battle.guarding[target.id]) damage = Math.ceil(damage * 0.4);
     target.hp = Math.max(0, target.hp - damage);
     battle.flash[target.id] = performance.now() + 350;
+    addGauge(GAUGE_DAMAGE);
     const spot = partySpot(game.party.indexOf(target));
     addPopup(spot.x + cardWidth() / 2, spot.y + 10, String(damage), "#ff8080");
     lines.push(MEMBERS[target.id].name + "は " + damage + " ダメージを受けた。");

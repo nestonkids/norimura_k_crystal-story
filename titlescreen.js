@@ -18,13 +18,14 @@ function drawLogo(c, text, x, y, size, ruby, time, scale) {
   c.font = "900 " + size + "px " + TITLE_FONT;
 
   // 光と、二重のふちどり
-  c.shadowColor = window.GAME_MODE ? "#ff4020" : "#60c0ff";
+  const red = window.GAME_MODE && !window.GAME_MODE.drawTitle;  // 戦国武将モードは赤
+  c.shadowColor = red ? "#ff4020" : "#60c0ff";
   c.shadowBlur = 24;
   c.strokeStyle = "#120824";
   c.lineWidth = 9;
   c.strokeText(text, 0, 0);
   c.shadowBlur = 0;
-  c.strokeStyle = window.GAME_MODE ? "#8a1810" : "#2848a8";
+  c.strokeStyle = red ? "#8a1810" : "#2848a8";
   c.lineWidth = 4;
   c.strokeText(text, 0, 0);
 
@@ -190,7 +191,8 @@ drawTitle = function (c, time) {
   const appear = 1 + Math.pow(Math.max(0, 1 - age / 800), 3) * 1.4;
 
   c.save();
-  if (window.GAME_MODE) drawSengokuTitle(c, time, appear);
+  if (window.GAME_MODE && window.GAME_MODE.drawTitle) window.GAME_MODE.drawTitle(c, time, appear);
+  else if (window.GAME_MODE) drawSengokuTitle(c, time, appear);
   else drawStoryTitle(c, time, appear);
   // はじめは、まっ暗から明るくなる
   if (age < 600) box(c, "rgba(0,0,0," + (1 - age / 600) + ")", 0, 0, 480, 352);

@@ -264,7 +264,7 @@ function roundEnemy(enemy) {
 
 // 物語をクリアしたか(本編は天空のにわ、戦国は安土の大将まで)
 function storyCleared() {
-  return isBossCleared(window.GAME_MODE ? 5 : 7);
+  return isBossCleared(window.GAME_MODE ? window.GAME_MODE.clearMap : 7);
 }
 
 function askNextRound() {

@@ -152,7 +152,7 @@ function drawTransition(c) {
     c.globalAlpha = Math.min(1, (1 - rate) * 4);
     const slide = Math.max(0, 1 - rate * 5) * 480;
     box(c, "rgba(10,0,20,0.85)", 0, 130, 480, 76);
-    label(c, window.GAME_MODE ? "敵の大将があらわれた！" : "ぬしがあらわれた！", 240 - slide, 152, 15, "#ff9090", "center");
+    label(c, window.GAME_MODE && window.GAME_MODE.bossWord ? "敵の大将があらわれた！" : "ぬしがあらわれた！", 240 - slide, 152, 15, "#ff9090", "center");
     label(c, transition.title, 240 + slide, 184, 26, "#fff", "center");
   }
   c.restore();

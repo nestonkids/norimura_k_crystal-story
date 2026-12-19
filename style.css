@@ -504,3 +504,27 @@ body.touch #side-menu button {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* ===== メニュー:ボタンを大きくして、上にならべる ===== */
+#window.menu:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#window.menu #choices {
+  order: -1;
+  gap: 8px;
+  margin: 0;
+}
+
+#window.menu #choices button {
+  min-height: 46px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+#window.menu .card {
+  color: #fff;
+  font-size: 14px;
+}

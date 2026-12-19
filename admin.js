@@ -85,7 +85,7 @@ function adminMenu(message) {
     { label: "どうぐを10こに", action: adminItems },
     { label: "好きな場所へ移動", action: adminWarp }
   ];
-  if (window.GAME_MODE) {
+  if (window.GAME_MODE && typeof startWar === "function") {
     options.push({ label: "戦を起こす", action: function () { closeWindow(); startWar(); } });
   }
   options.push({ label: "クリア後の遊びを開く", action: function () { game.afterUnlocked = true; adminDone("クリア後の遊びを開いた。"); } });

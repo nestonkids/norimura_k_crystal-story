@@ -108,6 +108,11 @@ function drawTile(c, map, mx, my, px, py, time) {
 // look は { body:服の色, hair:髪の色, style:髪型 }
 // step は歩きの足(0 / 1 / -1)、face は向き
 function drawPerson(c, look, px, py, face, step, mood) {
+  // 動物は、beast-art.js でえがく
+  if (look.animal) {
+    drawBeast(c, look, px, py, face, step, mood);
+    return;
+  }
   oval(c, "rgba(0,0,0,0.3)", px + 16, py + 29, 10, 3);
   // 足
   box(c, "#4a3226", px + 10, py + 25, 5, step === 1 ? 3 : 5);

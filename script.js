@@ -243,7 +243,7 @@ function offerPet(enemyId) {
 // 文章とボタンを表示する。options は { label, action } の一覧
 function showWindow(text, options, cancel) {
   heldDirection = null;
-  if (window.GAME_MODE) text = text.replace(/ぬし/g, "大将");  // 戦国では「ぬし」を「大将」にする
+  if (window.GAME_MODE && window.GAME_MODE.bossWord) text = text.replace(/ぬし/g, window.GAME_MODE.bossWord);  // 戦国では「ぬし」を「大将」にする
   messageBox.textContent = text;
   choicesBox.innerHTML = "";
   for (const option of options) {
@@ -257,7 +257,7 @@ function showWindow(text, options, cancel) {
     choicesBox.appendChild(button);
   }
   canCancel = cancel || null;
-  windowBox.classList.remove("hidden", "full");
+  windowBox.classList.remove("hidden", "full", "menu");
   if (choicesBox.firstChild) choicesBox.firstChild.focus({ preventScroll: true });
 }
 
@@ -296,7 +296,7 @@ function thingKey(thing, mapIndex) {
 // その場所にいる人や宝箱を調べる(すんだものは出さない)
 function findThing(x, y) {
   return MAPS[game.map].things.find(function (thing) {
-    return thing.x === x && thing.y === y && !game.done[thingKey(thing)];
+    return thing.x === x && thing.y === y && !game.done[thingKey(thing)] && !isHiddenThing(thing);
   });
 }
 
@@ -358,13 +358,14 @@ function move(direction) {
 
   // 左はし・右はしから、となりの場所へ移動する
   if (x < 0) {
-    if (game.map > 0) changeMap(game.map - 1, map.tiles[0].length - 1);
+    if (map.secret) changeMap(0, 1);  // 隠しステージからは、村へもどる
+    else if (game.map > 0) changeMap(game.map - 1, map.tiles[0].length - 1);
     return;
   }
   if (x >= map.tiles[0].length) {
     if (!isBossCleared(game.map)) {
       say("もやもやが道をふさいでいる。\nこの場所のぬしを静めよう。");
-    } else if (game.map < MAPS.length - 1) {
+    } else if (MAPS[game.map + 1] && !MAPS[game.map + 1].secret) {
       changeMap(game.map + 1, 0);
     }
     return;
@@ -433,7 +434,9 @@ function changeMap(mapIndex, x) {
 
 // 人や物にぶつかったときの処理
 function touch(thing) {
-  if (thing.type === "superpond") {
+  if (thing.type === "secretdoor") {
+    openSecretDoor();
+  } else if (thing.type === "superpond") {
     openSuperPond();
   } else if (thing.type === "npc") {
     say(withNames(thing.text));
@@ -595,11 +598,49 @@ function openMenu() {
       if (options[i].label === "おねがい" || options[i].label === "名前を変える") options.splice(i, 1);
     }
   }
-  showWindow("", options, closeWindow);
-
-  // メニューは画面全体を使って表示する
-  windowBox.classList.add("full");
+  showMenu(groupMenu(options), closeWindow);
   messageBox.innerHTML = menuHtml();
+}
+
+// ボタンが多くて見づらいので、にているものは1つにまとめる
+const MENU_GROUPS = [
+  { label: "ぼうけん ▶", items: ["おねがい", "博物館", "お楽しみ広場", "どうぶつ小屋", "次の周へ"] },
+  { label: "仲間 ▶",     items: ["編成", "名前を変える", "称号"] },
+  { label: "ずかん ▶",   items: ["ずかん", "さかなずかん", "墨絵ずかん"] },
+  { label: "せってい ▶", items: ["戦いの速さ", "記録する", "タイトルへ"] }
+];
+
+function groupMenu(options) {
+  const nameOf = function (option) { return option.label.split("：")[0]; };
+  const inGroup = function (option) {
+    return MENU_GROUPS.some(function (group) { return group.items.includes(nameOf(option)); });
+  };
+  const top = options.filter(function (option) { return !inGroup(option); });
+  for (const group of MENU_GROUPS) {
+    const list = options.filter(function (option) { return group.items.includes(nameOf(option)); });
+    top.push({ label: group.label, action: function () { openSubMenu(group.label, list); } });
+  }
+  return top;
+}
+
+function openSubMenu(title, list) {
+  const back = function () { closeWindow(); openMenu(); };
+  const options = list.map(function (option) {
+    if (option.label.indexOf("戦いの速さ") !== 0) return option;
+    // 速さは切りかえたあと、同じ画面のままにする
+    return {
+      label: "戦いの速さ：" + (game.fast ? "はやい" : "ふつう"),
+      action: function () { game.fast = !game.fast; openSubMenu(title, list); }
+    };
+  });
+  showMenu(options.concat({ label: "もどる", action: back }), back);
+  messageBox.innerHTML = "<h2>" + title.replace(" ▶", "") + "</h2>";
+}
+
+// メニューは画面全体を使い、大きなボタンを上にならべる
+function showMenu(options, cancel) {
+  showWindow("", options, cancel);
+  windowBox.classList.add("full", "menu");
 }
 
 // メニューの中身(仲間ごとのカードと、冒険の記録)
@@ -669,7 +710,7 @@ function showBook() {
     if (count > 0) found++;
     const data = ENEMIES[id];
     return count > 0
-      ? "<div>" + data.name + (data.boss ? (window.GAME_MODE ? "(大将)" : "(ぬし)") : "") + "　<b>" + count + "</b>回<br><small>" + weaknessText(data) + "</small></div>"
+      ? "<div>" + data.name + (data.boss ? "(" + ((window.GAME_MODE && window.GAME_MODE.bossWord) || "ぬし") + ")" : "") + "　<b>" + count + "</b>回<br><small>" + weaknessText(data) + "</small></div>"
       : "<div>？？？？？</div>";
   });
   const complete = found === ids.length ? "　★コンプリート！" : "";
@@ -771,13 +812,76 @@ function confirmTitle() {
 }
 
 function openFieldItems() {
-  chooseItem(function (id) {
-    chooseMember("だれに使う？", function (member) {
+  chooseItem(chooseItemTarget, closeWindow);
+}
+
+// だれに使うかを選ぶ(1人か、みんな)
+function chooseItemTarget(id) {
+  const options = game.party.map(function (member) {
+    return {
+      label: MEMBERS[member.id].name + " HP" + member.hp + " MP" + member.mp,
+      action: function () { chooseItemCount(id, [member]); }
+    };
+  });
+  if (game.party.length > 1) {
+    options.unshift({ label: "みんなに使う", action: function () { chooseItemCount(id, game.party); } });
+  }
+  options.push({ label: "もどる", action: openFieldItems });
+  showWindow(ITEMS[id].name + " ×" + game.items[id] + "　だれに使う？", options, openFieldItems);
+}
+
+// 1こだけ使うか、まとめて使うかを選ぶ
+function chooseItemCount(id, members) {
+  if (game.items[id] === 1) {
+    useItems(id, members, false);
+    return;
+  }
+  const item = ITEMS[id];
+  const allLabel = item.boost ? "ぜんぶ使う（" + game.items[id] + "こ）" : "いっぱいになるまで使う";
+  const back = function () { chooseItemTarget(id); };
+  showWindow(item.name + "を、どれだけ使う？", [
+    { label: members.length > 1 ? "1こずつ使う" : "1こ使う", action: function () { useItems(id, members, false); } },
+    { label: allLabel, action: function () { useItems(id, members, true); } },
+    { label: "もどる", action: back }
+  ], back);
+}
+
+// まだ回復できるか(たねや実は、いつでも使える)
+function needsItem(id, member) {
+  const type = ITEMS[id].type;
+  if (type === "hp") return member.hp < maxHp(member);
+  if (type === "mp") return member.mp < maxMp(member);
+  return true;
+}
+
+// どうぐを使う。many なら、順番に1こずつ、なくなるか必要なくなるまで使う
+function useItems(id, members, many) {
+  const counts = members.map(function () { return 0; });
+  let again = true;
+  while (again) {
+    again = false;
+    members.forEach(function (member, i) {
+      if (game.items[id] <= 0 || !needsItem(id, member)) return;
       useItem(id, member);
-      playEffect(ITEMS[id].boost ? "level" : "heal");
-      say(itemResult(id, member));
-    }, openFieldItems);
-  }, closeWindow);
+      counts[i]++;
+      again = many;
+    });
+  }
+  const lines = members.map(function (member, i) {
+    if (counts[i] === 0) return "";
+    const item = ITEMS[id];
+    const words = { hp: "HPが回復した！", mp: "MPが回復した！", atk: "こうげきが", def: "ぼうぎょが", maxhp: "最大HPが", maxmp: "最大MPが", level: "レベルが" };
+    const up = item.boost ? " " + item.power * counts[i] + " 上がった！" : "";
+    return MEMBERS[member.id].name + "の" + words[item.type] + up + "（" + counts[i] + "こ）";
+  }).filter(Boolean);
+  if (lines.length === 0) {
+    say("みんな元気だ。使わなくても大丈夫！");
+    return;
+  }
+  playEffect(ITEMS[id].boost ? "level" : "heal");
+  updateStatus();
+  saveGame();
+  say(lines.join("\n"));
 }
 
 function chooseItem(onPick, back) {
@@ -853,7 +957,7 @@ function updateStatus() {
   }
   let goal = "ぬしを探して静めよう";
   if (game.map === 0) goal = "準備ができたら東(右)へ";
-  else if (isBossCleared(game.map)) goal = game.map === MAPS.length - 1 ? "すべてを取りもどした！　ちょうせんのとうへ" : "東(右)の出口へ進もう";
+  else if (isBossCleared(game.map)) goal = !MAPS[game.map + 1] || MAPS[game.map + 1].secret ? "すべてを取りもどした！　ちょうせんのとうへ" : "東(右)の出口へ進もう";
 
   status.textContent = (game.round ? "【" + (game.round + 1) + "周目】" : "") + MAPS[game.map].name + "　お金 " + game.gold + "G　かけら " + crystalCount() + "/5\n目的：" + goal;
 }
@@ -929,7 +1033,7 @@ function drawField(time) {
   }
 
   for (const thing of map.things) {
-    if (!game.done[thingKey(thing)]) drawThing(thing, thing.x * TILE - camX, thing.y * TILE - camY, time);
+    if (!game.done[thingKey(thing)] && !isHiddenThing(thing)) drawThing(thing, thing.x * TILE - camX, thing.y * TILE - camY, time);
   }
 
   if (tapGoal && tapPath.length > 0) {
@@ -959,7 +1063,9 @@ function drawField(time) {
 
 function drawThing(thing, px, py, time) {
   const bounce = Math.sin(time / 300 + thing.x) > 0.6 ? 1 : 0;
-  if (thing.type === "superpond") {
+  if (thing.type === "secretdoor") {
+    drawSecretDoor(px, py, time);
+  } else if (thing.type === "superpond") {
     drawSuperPond(px, py, time);
   } else if (thing.type === "chest") {
     drawChest(ctx, px, py);
@@ -993,7 +1099,7 @@ function drawMiniMap(map) {
     }
   }
   for (const thing of map.things) {
-    if (game.done[thingKey(thing)]) continue;
+    if (game.done[thingKey(thing)] || isHiddenThing(thing)) continue;
     const color = thing.type === "boss" ? "#ff5050" : thing.type === "chest" ? "#ffd84a" : "#7fe0ff";
     box(ctx, color, left + thing.x * size, 6 + thing.y * size, size, size);
   }
@@ -1052,7 +1158,25 @@ function showTitle() {
     label: window.GAME_MODE ? "光晶伝説へ" : "戦国武将モード",
     action: function () { location.href = window.GAME_MODE ? "index.html" : "sengoku.html"; }
   });
-  showWindow(window.GAME_MODE ? "いざ、出陣！" : "冒険をはじめよう。", options);
+  // 鹿の物語と獣の物語は、本編をクリアすると出てくる
+  if (!window.GAME_MODE && mainStoryCleared()) {
+    options.push({ label: "鹿の物語", action: function () { location.href = "deer.html"; } });
+    options.push({ label: "獣の物語", action: function () { location.href = "kemono.html"; } });
+  }
+  showWindow(window.GAME_MODE ? window.GAME_MODE.titleMessage : "冒険をはじめよう。", options);
+}
+
+// 本編をクリアしたことがあるか。一度クリアしたら、はじめから遊んでも覚えておく
+function mainStoryCleared() {
+  const KEY = "hikari-main-cleared";
+  if (localStorage.getItem(KEY)) return true;
+  const saved = loadGame();
+  if (!saved) return false;
+  const cleared = !!saved.round || !!saved.afterUnlocked || MAPS[7].things.every(function (thing) {
+    return thing.type !== "boss" || saved.done[thingKey(thing, 7)];
+  });
+  if (cleared) localStorage.setItem(KEY, "1");
+  return cleared;
 }
 
 function startNewGame() {

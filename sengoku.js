@@ -8,6 +8,9 @@ window.GAME_MODE = {
   saveKey: "hikari-sengoku-save",  // セーブは本編と別にする
   canRename: false,                // 武将の名前は変えられない
   pets: false,                     // モンスターは仲間にしない
+  bossWord: "大将",                // 「ぬし」のかわりの呼び方
+  clearMap: 5,                     // この場所の大将に勝つと、クリア
+  titleMessage: "いざ、出陣！",
   status: function () {
     let goal = "敵の大将と勝負しよう";
     if (game.map === 0) goal = "準備ができたら東(右)へ";
