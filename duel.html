@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>侍の一騎打ち</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    #duel { max-width: 720px; margin: 0 auto; text-align: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #duel canvas { width: 100%; height: auto; display: block; background: #222; border-radius: 8px; touch-action: none; }
+    .row { display: flex; justify-content: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+    .pads { display: flex; justify-content: space-between; gap: 16px; margin-top: 8px; }
+    .pad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; max-width: 320px; margin: 0 auto; }
+    .pad button { min-height: 64px; font-size: 20px; touch-action: none; }
+    .pad span { grid-column: 1 / 3; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="duel">
+    <canvas id="screen" width="480" height="320"></canvas>
+
+    <!-- 遊び方を選ぶボタン -->
+    <div id="menu" class="row">
+      <button data-mode="0">ひとりで(よわい)</button>
+      <button data-mode="1">ひとりで(ふつう)</button>
+      <button data-mode="2">ひとりで(つよい)</button>
+      <button data-mode="two">ふたりで対戦</button>
+    </div>
+
+    <!-- 指で操作するボタン(左が1人目、右が2人目) -->
+    <div class="pads">
+      <div class="pad" id="pad0">
+        <span>赤の侍</span>
+        <button data-key="left">◀</button><button data-key="right">▶</button>
+        <button data-key="guard">ふせぐ</button><button data-key="attack">きる</button>
+      </div>
+      <div class="pad hidden" id="pad1">
+        <span>青の侍</span>
+        <button data-key="left">◀</button><button data-key="right">▶</button>
+        <button data-key="attack">きる</button><button data-key="guard">ふせぐ</button>
+      </div>
+    </div>
+
+    <p>先に3本とったほうの勝ち。「きる」は少し構えてから出るよ。<br>
+    当たる直前に「ふせぐ」と、はじき返して相手がよろける。ふせぎ続けると、構えがくずれる。<br>
+    キー： 赤 = A・D で動く / F きる / G ふせぐ　　青 = ←→ で動く / K きる / L ふせぐ<br>
+    <a href="index.html" style="color:#9cf">光晶伝説のタイトルへもどる</a></p>
+  </div>
+  <script src="duel.js"></script>
+</body>
+</html>

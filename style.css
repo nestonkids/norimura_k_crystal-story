@@ -606,3 +606,22 @@ body.touch #side-menu button:first-child {
     font-size: 20px;
   }
 }
+
+/* ===== よみがえりの呪文(spell.js) ===== */
+.spell {
+  font-size: 22px;
+  line-height: 2;
+  word-break: break-all;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.spell span {
+  display: inline-block;
+  margin-right: 10px;
+}
+
+#name-input.spell-input {
+  width: 100%;
+  box-sizing: border-box;
+}

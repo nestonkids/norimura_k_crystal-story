@@ -542,22 +542,42 @@ function itemDetail(id) {
   return words[item.type] + "+" + item.power;
 }
 
+// 一度に買う数(99 は「買えるだけ」)
+const SHOP_COUNTS = [1, 5, 10, 99];
+let shopCount = 1;
+
+function shopCountName() {
+  return shopCount === 99 ? "買えるだけ" : shopCount + "こ";
+}
+
 function openShop(thing, notice, focusIndex) {
   const options = thing.goods.map(function (id, index) {
     const item = ITEMS[id];
+    // まとめて買うときは、いくつ・いくらになるかも出す(お金が足りないときは、買える分だけ)
+    const count = Math.max(1, Math.min(shopCount, Math.floor(game.gold / item.price)));
+    const total = shopCount === 1 ? "" : "　→" + count + "こで" + item.price * count + "G";
     return {
-      label: item.name + "（" + itemDetail(id) + "）" + item.price + "G／持 " + game.items[id],
-      action: function () { buy(thing, item.price, index, function () { game.items[id]++; }); }
+      label: item.name + "（" + itemDetail(id) + "）" + item.price + "G／持 " + game.items[id] + total,
+      action: function () { buy(thing, item.price, index, count, function () { game.items[id] += count; }); }
     };
   });
 
   if (game.gear < thing.gear) {
     const price = (game.gear + 1) * (game.gear + 1) * 40;
+    const gearIndex = options.length;
     options.push({
       label: "全員のそうびを強化 +" + (game.gear + 1) + "　" + price + "G",
-      action: function () { buy(thing, price, options.length - 2, function () { game.gear++; }); }
+      action: function () { buy(thing, price, gearIndex, 1, function () { game.gear++; }); }
     });
   }
+  const switchIndex = options.length;
+  options.push({
+    label: "一度に買う数：" + shopCountName() + "（押すと変わる）",
+    action: function () {
+      shopCount = SHOP_COUNTS[(SHOP_COUNTS.indexOf(shopCount) + 1) % SHOP_COUNTS.length];
+      openShop(thing, "どうぐは、一度に" + shopCountName() + "買うよ。", switchIndex);
+    }
+  });
   options.push({ label: "お店を出る", action: closeWindow });
 
   updateStatus();
@@ -566,14 +586,14 @@ function openShop(thing, notice, focusIndex) {
   if (focusIndex !== undefined && choicesBox.children[focusIndex]) choicesBox.children[focusIndex].focus();
 }
 
-function buy(shop, price, index, getIt) {
-  if (game.gold < price) {
+function buy(shop, price, index, count, getIt) {
+  if (game.gold < price * count) {
     openShop(shop, "お金が足りないよ。", index);
     return;
   }
-  game.gold -= price;
+  game.gold -= price * count;
   getIt();
-  openShop(shop, "まいどあり！", index);
+  openShop(shop, count > 1 ? count + "こ、まいどあり！" : "まいどあり！", index);
 }
 
 // ===== メニュー =====
@@ -602,6 +622,8 @@ function openMenu() {
   options.splice(3, 0, { label: "博物館", action: function () { openMuseum(); } });
   if (afterUnlocked()) options.splice(3, 0, { label: "クリア後の遊び", action: function () { openAfter(); } });
   if (typeof homeUnlocked === "function" && homeUnlocked()) options.splice(1, 0, { label: "おうちに帰る", action: enterHome });
+  // よみがえりの呪文(spell.js)
+  options.push({ label: "よみがえりの呪文", action: showSpell });
   // むずかしさとタイミング(timing.js)
   options.push(...timingSettings());
   // 電車と飛行機(vehicle.js)
@@ -626,7 +648,7 @@ const MENU_GROUPS = [
   { label: "ぼうけん ▶", items: ["別の世界へ", "電車に乗る", "飛行機に乗る", "おねがい", "博物館", "お楽しみ広場", "どうぶつ小屋", "次の周へ"] },
   { label: "仲間 ▶",     items: ["編成", "名前を変える", "称号"] },
   { label: "ずかん ▶",   items: ["ずかん", "さかなずかん", "墨絵ずかん"] },
-  { label: "せってい ▶", items: ["戦いの速さ", "むずかしさ", "タイミング", "記録する", "タイトルへ"] }
+  { label: "せってい ▶", items: ["戦いの速さ", "むずかしさ", "タイミング", "よみがえりの呪文", "記録する", "タイトルへ"] }
 ];
 
 function groupMenu(options) {
@@ -1174,6 +1196,8 @@ function showTitle() {
       }
     });
   }
+  // よみがえりの呪文を入れる(spell.js)
+  options.push({ label: "呪文で復活", action: function () { askSpell(); } });
   if (window.GAME_MODE) {
     options.push({ label: "光晶伝説へ", action: function () { location.href = "index.html"; } });
   } else {
@@ -1216,6 +1240,7 @@ function showMiniGames() {
     { label: "つり大会", action: showTourney },
     { label: "大将れんぞく勝負", action: showRush },
     { label: "ラムねっちん", action: function () { location.href = "ramune.html"; } },
+    { label: "侍の一騎打ち", action: function () { location.href = "duel.html"; } },
     { label: "もどる", action: showTitle }
   ], showTitle);
 }

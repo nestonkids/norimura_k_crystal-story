@@ -272,7 +272,8 @@ async function startFishFight() {
     intro = "池全体が、うなりを上げた……！！\n超・化け物があらわれた！\n" + fish.name + "との勝負だ！";
     playEffect("boom");
   }
-  await tell(intro + "\nボタンを押している間、糸をまくよ。あばれたら、はなそう！", 1800);
+  const rule = typeof fishingRule === "function" ? fishingRule() : null;
+  await tell(intro + "\n" + (rule ? rule.help : "ボタンを押している間、糸をまくよ。あばれたら、はなそう！"), rule ? 3500 : 1800);
   if (token !== fishingToken) return;
   runFishFight(token);
 }
@@ -295,7 +296,8 @@ function nextRushTime(now) {
 
 function runFishFight(token) {
   reeling = false;
-  showWindow("「まく」を押しっぱなしで巻く！(スペースキーでもOK)", [
+  const special = typeof fishingRule === "function" ? fishingRule() : null;
+  showWindow(special ? special.help : "「まく」を押しっぱなしで巻く！(スペースキーでもOK)", [
     { label: "まく（長押し）", action: function () {} },
     { label: "にがす", action: function () {
       fishingToken++;
@@ -334,9 +336,14 @@ function runFishFight(token) {
     }
     const rush = fishing.rushUntil > now;
 
-    if (reeling) {
-      fishing.stamina = Math.max(0, fishing.stamina - REEL_DAMAGE * (rush ? 0.4 : 1) * dt);
-      fishing.tension += (rush ? RUSH_TENSION : REEL_TENSION) * fishing.power * dt;
+    // 特別な場所のルール(specialfish.js)
+    const rule = typeof fishingRule === "function" ? fishingRule() : null;
+    const mod = { reel: reeling, damage: 1, tension: 1, loose: 1, state: "", fail: "" };
+    if (rule) rule.step(fishing, mod, now, dt);
+
+    if (mod.reel) {
+      fishing.stamina = Math.max(0, fishing.stamina - REEL_DAMAGE * mod.damage * (rush ? 0.4 : 1) * dt);
+      fishing.tension += (rush ? RUSH_TENSION : REEL_TENSION) * fishing.power * mod.tension * dt;
       popupTime += dt;
       if (popupTime > 0.45) {
         popupTime = 0;
@@ -345,22 +352,26 @@ function runFishFight(token) {
         playEffect("select");
       }
     } else {
-      fishing.tension -= LOOSE_TENSION * (rush ? 0.4 : 1) * dt;
+      fishing.tension -= LOOSE_TENSION * mod.loose * (rush ? 0.4 : 1) * dt;
       fishing.stamina = Math.min(fishing.maxStamina, fishing.stamina + 3 * dt);
     }
     fishing.tension = Math.max(0, Math.min(100, fishing.tension));
     fishing.slackTime = fishing.tension <= 0 ? fishing.slackTime + dt : 0;
     fishing.timeLeft -= dt;
 
-    // いまの様子を、下の欄に出す
-    const state = rush ? "大あばれ中！　はなして！" : fishing.rushing ? "力をためている……！" :
-      fishing.slackTime > 1.5 ? "糸がゆるみすぎ！　まいて！" : "いまがチャンス！　まこう！";
+    // いまの様子を、下の欄に出す(あべこべの世界では、押す・はなすが逆)
+    const stop = rule && rule.inverted ? "押して！" : "はなして！";
+    const go = rule && rule.inverted ? "はなして！" : "まいて！";
+    const state = rush ? "大あばれ中！　" + stop : fishing.rushing ? "力をためている……！" :
+      mod.state ? mod.state : fishing.slackTime > 1.5 ? "糸がゆるみすぎ！　" + go :
+      "いまがチャンス！　" + (rule && rule.inverted ? "はなして巻こう！" : "まこう！");
     if (state !== shownState) {
       shownState = state;
       messageBox.textContent = state;
     }
 
     if (fishing.stamina <= 0) return finishFishFight(true, "");
+    if (mod.fail) return finishFishFight(false, mod.fail);
     if (fishing.tension >= 100) return finishFishFight(false, "ブチッ！　糸が切れてしまった……\n(あばれたら、ボタンをはなそう)");
     if (fishing.slackTime >= SLACK_LIMIT) return finishFishFight(false, "糸がゆるみすぎて、針が外れてしまった……");
     if (fishing.timeLeft <= 0) return finishFishFight(false, "時間をかけすぎた！　さかなは、ふりきってにげてしまった。");
