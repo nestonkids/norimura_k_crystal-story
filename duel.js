@@ -23,6 +23,7 @@ const LEVELS = [
 
 // いま戦っているコンピュータの性格
 function style() {
+  if (mode === "shogun") return SHOGUN;  // duelshogun.js
   return mode === "rush" ? FOES[stage] : LEVELS[mode];
 }
 
@@ -144,7 +145,7 @@ function openerFor(f, foe) {
 function startAttack(f, form) {
   f.form = form;
   f.state = "windup";
-  f.timer = FORMS[form].windup * f.sword.windup * (serious ? 0.85 : 1);
+  f.timer = FORMS[form].windup * f.sword.windup * (serious ? 0.85 : 1) * (f.cheat ? f.cheat.windup : 1);
   f.queued = false;
   f.willChain = undefined;
   SOUND.ready();
@@ -261,9 +262,11 @@ function think(cpu, foe, dt) {
   if (foe.state === "windup" && distance < FORMS[foe.form].reach + foe.sword.reach + 10) {
     if (brain.seen === 0) {
       brain.wantGuard = Math.random() < level.guard;
+      brain.wantParry = Math.random() < (level.parry || 0);
       brain.wantDodge = Math.random() < level.guard * 0.5;
     }
     brain.seen += dt;
+    if (brain.wantGuard && brain.wantParry && foe.timer > 0.12) return;
     if (brain.wantGuard && brain.seen >= level.react) {
       cpu.keys.guard = true;
       // 空ぶりしそうな遠さなら、抜き胴で返す
@@ -346,6 +349,8 @@ function waitStart(dt) {
   if (pause > 0) return;
   const hasty = fighters.map(function (f) { return f.hasty; });
   resetPlaces();
+  // 義輝は、一本ごとに名刀を持ちかえる
+  if (mode === "shogun" && fighters[0].points + fighters[1].points > 0) changeShogunSword();
   message = serious ? "勝負！" : "";
   callTime = serious ? 0.6 : 0;
   if (serious) SOUND.drum();
@@ -500,7 +505,7 @@ function update(dt) {
   fighters.forEach(function (f, i) {
     const foe = fighters[1 - i];
     if (!serious) f.poise = Math.min(poiseMax(f), f.poise + dt / 3);  // 真剣勝負では、もどらない
-    if (f.form !== "ougi" || f.state === "ready") addKi(f, KI.second * dt);
+    if (f.form !== "ougi" || f.state === "ready") addKi(f, (f.cheat ? f.cheat.ki : KI.second) * dt);
     f.gonosen = Math.max(0, (f.gonosen || 0) - dt);
     // 切っている間に、もう一度押すと、次の型を予約する
     if ((f.state === "windup" || f.state === "recover") && f.keys.attack) {
@@ -552,7 +557,7 @@ function update(dt) {
     }
     if (f.guardTime > 0) return;  // ふせいでいる間は、動けない
     const move = (f.keys.right ? 1 : 0) - (f.keys.left ? 1 : 0);
-    let x = Math.max(40, Math.min(440, f.x + move * SPEED * dt));
+    let x = Math.max(40, Math.min(440, f.x + move * SPEED * (f.cheat ? f.cheat.speed : 1) * dt));
     // 相手を通りぬけない
     x = f.side === 0 ? Math.min(x, foe.x - CLOSEST) : Math.max(x, foe.x + CLOSEST);
     f.moving = x !== f.x;
@@ -594,7 +599,7 @@ function strike() {
     const distance = Math.abs(f.x - foe.x);
     const reach = form.reach + f.sword.reach;
     f.state = "recover";
-    f.timer = form.recover * f.sword.recover;
+    f.timer = form.recover * f.sword.recover * (f.cheat ? f.cheat.recover : 1);
     SOUND.slash();
     if (f.form !== "ougi") addKi(f, KI.swing);
     // 突きは、ふみこむ。引き胴は、切ってから、さっと下がる
@@ -637,7 +642,7 @@ function strike() {
       message = "はじいた！";
       callTime = 0.6;
     } else {
-      foe.poise -= form.power + f.sword.power;
+      if (!foe.cheat) foe.poise -= form.power + f.sword.power;  // 義輝の構えは、くずれない
       addKi(f, KI.block);
       addKi(foe, KI.block);
       SOUND.clang();
@@ -684,6 +689,7 @@ function givePoint(i) {
     message = (serious ? "勝負あり！　" : "") + (mode === "rush" ? name : name + "の侍") + "の勝ち！";
     payKoban();
     endMatch();
+    endShogun();
   } else {
     hitStop = 0.25;
     slow = 0.5;

@@ -68,10 +68,12 @@ function bestRecord() {
 // いまの相手の名前(長いほう / 短いほう)
 function fighterName(i) {
   if (i === 0) return "赤の侍";
+  if (mode === "shogun") return SHOGUN.name;
   return mode === "rush" ? FOES[stage].name : "青の侍";
 }
 function shortName(i) {
   if (i === 0) return "赤";
+  if (mode === "shogun") return SHOGUN.short;
   return mode === "rush" ? FOES[stage].short : "青";
 }
 

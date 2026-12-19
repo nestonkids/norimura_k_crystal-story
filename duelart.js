@@ -164,6 +164,12 @@ function drawHelmet(helmet, x, y, face, color) {
   const p = function (points) {  // 頭からの位置で点をならべる(前が+)
     return points.map(function (v, i) { return i % 2 === 0 ? x + v * face : y + v; });
   };
+  if (helmet.crest === "eboshi") {
+    // 将軍の烏帽子
+    fill(main, p([-13, -7, -15, -30, -6, -38, 2, -32, 8, -20, 13, -7]));
+    line(gold, 2, p([-13, -7, 13, -7]));
+    return;
+  }
   if (helmet.crest === "hood") {
     // 白い頭巾
     fill(main, p([-15, 8, -16, -8, -8, -17, 4, -17, 13, -8, 3, -6, -5, 0, -6, 12]));
@@ -308,6 +314,7 @@ function draw(time) {
     box("#060308", -80, GROUND + 2, 640, 120);
   } else {
     drawBackground(time);
+    drawStuckSwords();  // 義輝との勝負では、地面に名刀が刺さっている
   }
   fighters.forEach(function (f) {
     const attacking = f.form === "kasumi" && f.state === "windup";

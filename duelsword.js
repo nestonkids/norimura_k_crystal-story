@@ -106,6 +106,7 @@ function payKoban() {
   if (mode === "two") return;
   if (winner !== 0) lastReward = 10;                               // 負けても少しもらえる
   else if (mode === "rush") lastReward = Math.min(300, 40 + stage * 10);
+  else if (mode === "shogun") lastReward = SHOGUN.reward;
   else lastReward = [30, 60, 120][mode];
   if (winner === 0 && mode === "rush" && FOES[stage].busho) lastReward += 300;  // 武将に勝ったごほうび
   koban += lastReward;
