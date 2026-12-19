@@ -156,7 +156,10 @@ function gainPainting() {
 
 // 墨絵にできるさかな(ふつうのさかなと、化け物)
 function paintableFish() {
-  return allFishNames().concat(FISH_MONSTERS, SUPER_FISH.map(function (f) { return f.name; }));
+  const names = allFishNames().concat(FISH_MONSTERS, SUPER_FISH.map(function (f) { return f.name; }));
+  // 隠しステージのさかなは、つかまえたものだけ(まだのものは、ひみつ)
+  const book = fishBook();
+  return names.concat(secretFishNames().filter(function (name) { return book[name]; }));
 }
 
 // つかまえたことがあるか(大物や色ちがいでもよい)

@@ -19,6 +19,8 @@ let sideShown = "";  // いま横に出しているボタン(同じなら作り�
 // 横にも出す場面かどうか
 function needsSideMenu() {
   const fighting = battle || fishing || (typeof war !== "undefined" && war);
+  // タブレットの縦向きは、下の選択肢のほうが指に近いので、横には出さない
+  if (document.body.classList.contains("touch") && window.innerHeight > window.innerWidth) return false;
   return !!fighting && isWindowOpen() && choicesBox.children.length > 0 && window.innerWidth >= SIDE_MIN_SCREEN;
 }
 
@@ -60,6 +62,7 @@ function placeSideMenu() {
   sideMenu.style.top = top + "px";
   sideMenu.style.width = Math.min(220, window.innerWidth - rect.right - 16) + "px";
   sideMenu.style.maxHeight = (bottom - top) + "px";
+  sideMenu.style.height = document.body.classList.contains("touch") ? sideMenu.style.maxHeight : "";
 }
 
 function updateSideMenu() {

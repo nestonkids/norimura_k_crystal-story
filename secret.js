@@ -34,6 +34,10 @@ MAPS.push({
     }])
 });
 
+// 右下に、小さな池を作る(つりができる)
+const phantomRow = MAPS[SECRET_MAP_INDEX].tiles[9];
+MAPS[SECRET_MAP_INDEX].tiles[9] = phantomRow.slice(0, 14) + "~~~" + phantomRow.slice(17);
+
 SCENERY.push({ deco: "crystal", air: "mote" });
 
 // ----- 入口(はじまりの村の左上) -----
@@ -233,3 +237,40 @@ function moveThrough(mapIndex, x, y) {
   game.y = y;
   saveGame();
 }
+
+// ===== 隠しステージだけで釣れるさかな =====
+// それぞれの水べに、4種類ずつ。weight などの意味は fishing.js と同じ。
+Object.assign(FISH_BY_MAP, {
+  [SECRET_MAP_INDEX]: [  // まぼろしの森
+    { name: "まぼろしメダカ",   weight: 45, gold: 800,  size: [4, 9],     limit: 1000 },
+    { name: "むらさきウナギ",   weight: 40, gold: 1200, size: [50, 100],  limit: 850 },
+    { name: "きりかくれエイ",   weight: 13, gold: 2500, size: [80, 160],  limit: 750 },
+    { name: "まぼろしの竜魚",   weight: 2,  gold: 6000, size: [150, 300], limit: 600 }
+  ],
+  [GROVE_MAP_INDEX]: [   // 木かげの里
+    { name: "このはウオ",       weight: 45, gold: 20,   size: [8, 18],    limit: 1400 },
+    { name: "どんぐりフナ",     weight: 40, gold: 35,   size: [12, 28],   limit: 1200 },
+    { name: "こもれびゴイ",     weight: 13, gold: 120,  size: [35, 65],   limit: 1000 },
+    { name: "里のぬしナマズ",   weight: 2,  gold: 500,  size: [90, 140],  limit: 700 }
+  ],
+  [STAR_MAP_INDEX]: [    // 星の花畑
+    { name: "はなびらウオ",     weight: 45, gold: 100,  size: [6, 14],    limit: 1200 },
+    { name: "ほたるエビ",       weight: 40, gold: 160,  size: [5, 12],    limit: 1000 },
+    { name: "星くずタツノ",     weight: 13, gold: 450,  size: [10, 25],   limit: 850 },
+    { name: "月見クジラ",   weight: 2,  gold: 1500, size: [100, 180], limit: 650 }
+  ],
+  [RAINBOW_MAP_INDEX]: [ // 虹の社
+    { name: "にじメダカ",       weight: 45, gold: 300,  size: [4, 10],    limit: 1100 },
+    { name: "社のしろゴイ",     weight: 40, gold: 500,  size: [40, 80],   limit: 950 },
+    { name: "虹のはごろもクラゲ", weight: 13, gold: 1200, size: [25, 60], limit: 800 },
+    { name: "虹色の神さま魚",   weight: 2,  gold: 4000, size: [120, 250], limit: 600 }
+  ]
+});
+
+// さかなの見た目(fishscene.js の形と色)
+Object.assign(FISH_LOOKS, {
+  "まぼろしメダカ": ["fish", "#d8a8ff"], "むらさきウナギ": ["serpent", "#7840b0"], "きりかくれエイ": ["ray", "#8890b8"], "まぼろしの竜魚": ["serpent", "#c060f0"],
+  "このはウオ": ["fish", "#60b848"], "どんぐりフナ": ["fish", "#a87840"], "こもれびゴイ": ["long", "#c8d850"], "里のぬしナマズ": ["long", "#506838"],
+  "はなびらウオ": ["fish", "#ff98c8"], "ほたるエビ": ["shrimp", "#d8f060"], "星くずタツノ": ["seahorse", "#90a8ff"], "月見クジラ": ["whale", "#e8d890"],
+  "にじメダカ": ["fish", "#50e0d0"], "社のしろゴイ": ["long", "#f8f0f0"], "虹のはごろもクラゲ": ["jelly", "#ffa0e8"], "虹色の神さま魚": ["long", "#ffb828"]
+});

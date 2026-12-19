@@ -503,6 +503,7 @@ function catchFish() {
   playEffect("win");
   let text = fish.name + "が釣れた！　" + size + "cm\n" + result.gold + "G で売れた。";
   if (fish.big) text = "★ 大物！　★\n" + text;
+  if (MAPS[game.map].secret && !fish.monster) text = "✦ ここでしか会えないさかなだ！ ✦\n" + text;
   if (fish.shiny) text = "✨ 色ちがいだ！　✨\n" + text;
   if (fish.monster) {
     const books = fish.super ? 3 : 1;
@@ -525,7 +526,19 @@ function catchFish() {
 function allFishNames() {
   const names = [];
   for (const key of Object.keys(FISH_BY_MAP)) {
+    if (MAPS[key] && MAPS[key].secret) continue;  // 隠しステージのさかなは、数に入れない
     for (const fish of FISH_BY_MAP[key]) names.push(fish.name);
+  }
+  return names;
+}
+
+// 隠しステージだけのさかなの名前
+function secretFishNames() {
+  const names = [];
+  for (const key of Object.keys(FISH_BY_MAP)) {
+    if (MAPS[key] && MAPS[key].secret) {
+      for (const fish of FISH_BY_MAP[key]) names.push(fish.name);
+    }
   }
   return names;
 }
