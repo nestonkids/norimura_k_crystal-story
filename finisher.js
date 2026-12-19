@@ -75,7 +75,7 @@ function drawFinisher(time) {
     ctx.save();
     ctx.translate(x, 140);
     ctx.scale(2.2, 2.2);
-    drawPerson(ctx, MEMBERS[member.id].look, 0, 0, "down", 0, "happy");
+    drawMember(ctx, member.id, 0, 0, "down", 0, "happy");  // モンスターの仲間も、ここでえがける
     ctx.restore();
   });
   label(ctx, "みんなでひっさつ！", VIEW_W / 2, 122, 26, "#ffe27a", "center");

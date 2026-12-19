@@ -293,6 +293,13 @@ function thingKey(thing, mapIndex) {
   return index + ":" + thing.x + ":" + thing.y;
 }
 
+// 通りぬけられる木か(secret.js がないモードでは、どの木も通れない)
+function isTreeGap(x, y) {
+  return typeof TREE_GAPS !== "undefined" && TREE_GAPS.some(function (gap) {
+    return gap.map === game.map && gap.x === x && gap.y === y;
+  });
+}
+
 // その場所にいる人や宝箱を調べる(すんだものは出さない)
 function findThing(x, y) {
   return MAPS[game.map].things.find(function (thing) {
@@ -321,7 +328,7 @@ function crystalCount() {
 function canStep(x, y) {
   const row = MAPS[game.map].tiles[y];
   const tile = row && row[x];
-  return !!tile && tile !== "#" && tile !== "T" && tile !== "~" && !findThing(x, y);
+  return !!tile && tile !== "#" && (tile !== "T" || isTreeGap(x, y)) && tile !== "~" && !findThing(x, y);
 }
 
 function move(direction) {
@@ -356,6 +363,9 @@ function move(direction) {
   const y = game.y + DIRECTIONS[direction][1];
   game.face = direction;
 
+  // 木と木の間の、ぬけ道(secret.js)
+  if (typeof throughTrees === "function" && throughTrees(direction)) return;
+
   // 左はし・右はしから、となりの場所へ移動する
   if (x < 0) {
     if (map.secret) changeMap(0, 1);  // 隠しステージからは、村へもどる
@@ -372,7 +382,7 @@ function move(direction) {
   }
 
   const tile = map.tiles[y] && map.tiles[y][x];
-  if (!tile || tile === "#" || tile === "T") return;
+  if (!tile || tile === "#" || (tile === "T" && !isTreeGap(x, y))) return;
   // 水にぶつかったら、つりができる
   if (tile === "~") {
     heldDirection = null;
@@ -1152,6 +1162,7 @@ function showTitle() {
   if (!window.GAME_MODE) {
     options.push({ label: "つり大会", action: showTourney });
     options.push({ label: "大将れんぞく勝負", action: showRush });
+    options.push({ label: "ラムねっちん", action: function () { location.href = "ramune.html"; } });
   }
   // もう1つのゲームモードへ
   options.push({
