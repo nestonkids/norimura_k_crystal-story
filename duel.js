@@ -621,6 +621,11 @@ function strike() {
     }
 
     const contact = foe.x + foe.face * 24;
+    // 義輝(cheat)は、どんなときでも、とどく太刀をかならずはじく(だから一本もとれない)
+    if (foe.cheat) {
+      foe.state = "ready";
+      foe.guardTime = 0.01;
+    }
     // 奥義は、相手の前まで一気に飛びこむ
     if (f.form === "ougi") f.x = Math.max(40, Math.min(440, foe.x - f.face * CLOSEST));
     if (!isGuarding(foe) || (f.form === "ougi" && foe.guardTime > PARRY_TIME * foe.sword.parry)) {

@@ -11,7 +11,8 @@ const SHOGUN = {
 
 // ----- 義輝だけの反則級の力 -----
 // speed=歩く速さ、windup=構えの時間、recover=切ったあとのすき(小さいほど速い)、ki=1秒にたまる気合
-// このほかに、構えは絶対にくずれない。勝つには、義輝の一太刀を「はじく」しかない
+// このほかに、構えはくずれず、とどく太刀はすべてはじく(duel.js の strike)。
+// つまり絶対に勝てない。このことは、ゲームの画面には出さない
 const SHOGUN_CHEAT = { speed: 1.8, windup: 0.72, recover: 0.55, ki: 30 };
 
 const SHOGUN_WINS_KEY = "samurai-shogun";  // 義輝に勝った回数
@@ -42,7 +43,7 @@ function startShogun() {
   foe.ki = 100;  // はじめから奥義が出せる
   shogunSword = Math.floor(Math.random() * shogunSwords().length);
   changeShogunSword();
-  banner = { title: "剣豪将軍　足利義輝", sub: "天下無双。はじき返すほかに、勝つ道はない。", time: 3 };
+  banner = { title: "剣豪将軍　足利義輝", sub: "天下無双の剣。心してかかれ。", time: 3 };
   if (!serious) pause = 3;
   message = "";
 }
