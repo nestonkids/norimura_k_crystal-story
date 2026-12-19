@@ -167,6 +167,10 @@ async function attack(member, target, power, actionName, element) {
     playEffect("magic");
     await play("aura", partyCenter(member), 400);
   }
+  // タイミングよく押すと、強くなる(timing.js)
+  const rating = await timingChance(spot, MEMBERS[member.id].name + "の" + actionName + "！", "#ffffff");
+  power *= [1, 1.2, 1.4][rating];
+
   // 敵に飛びかかって、当たった瞬間にダメージ
   addEffect("dash", spot, 520, { member: member });
   await wait(240);
@@ -369,6 +373,9 @@ async function enemyTurn() {
 async function enemyAttack(enemy, title, targets, power, big) {
   const lines = [title];
   showWindow(title, []);
+  // タイミングよく押すと、ダメージがへる(timing.js)
+  const rating = await timingChance(partyCenter(targets[0]), title, "#ff6060");
+  showWindow(title, []);
   // 敵が前に飛び出してくる
   enemy.attackStart = performance.now();
   await wait(big ? 450 : 260);
@@ -380,6 +387,7 @@ async function enemyAttack(enemy, title, targets, power, big) {
     let damage = Math.max(1, Math.round((power - defensePower(target) / 2) * (0.85 + Math.random() * 0.3)));
     if (battle.defUp > 0) damage = Math.ceil(damage * 0.65);
     if (battle.guarding[target.id]) damage = Math.ceil(damage * 0.4);
+    damage = Math.ceil(damage * [1, 0.75, 0.5][rating]);
     target.hp = Math.max(0, target.hp - damage);
     battle.flash[target.id] = performance.now() + 350;
     addGauge(GAUGE_DAMAGE);

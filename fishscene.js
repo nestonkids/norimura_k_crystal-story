@@ -11,6 +11,8 @@ const FISH_LOOKS = {
   "ほしくずメダカ": ["fish", "#b0a0ff"], "ながれぼしウオ": ["long", "#70c8ff"], "ほしぞらエイ": ["ray", "#4848a0"], "天のりゅうぐう": ["long", "#f0f0ff"],
   "化けナマズ大王": ["long", "#503868"], "大海ヘビのウネル": ["serpent", "#2f9c78"], "ばけダコ入道": ["tako", "#d85878"], "いたずらカッパ": ["kappa", "#58a848"],
   "超・ぬまのナマズ神": ["long", "#7a2038"], "超・七色の大海ヘビ": ["serpent", "#9040e0"], "超・星のみこみダコ": ["tako", "#3040a8"], "超・黄金のカッパ仙人": ["kappa", "#e0a810"],
+  "超・かみなりクラゲ帝": ["jelly", "#e8d020"], "超・よろい大エビ将軍": ["shrimp", "#b83018"], "超・竜宮のタツノ姫": ["seahorse", "#e850a0"], "超・夜空のマンタ王": ["ray", "#282878"],
+  "超・虹ふきクジラ神": ["whale", "#20a8b8"], "超・氷の大海竜": ["serpent", "#60b8e8"], "超・炎の大ダコ魔王": ["tako", "#d83810"], "超・まぼろしの白クジラ": ["whale", "#d8d8e8"],
   "ねがいコイ": ["long", "#ff90a8"], "ひかりのタツノオトシゴ": ["seahorse", "#ffd860"], "ゆめクラゲ": ["jelly", "#c0a0f8"], "ねがいのさかな": ["fish", "#ffe890"]
 };
 
@@ -427,6 +429,8 @@ function drawFishingGauges(now) {
   ctx.lineWidth = 2;
   ctx.strokeRect(60, 276, 360, 68);
 
+  const left = Math.max(0, Math.ceil(fishing.timeLeft));
+  label(ctx, "のこり " + left + "秒", 240, 262, 16, left <= 8 ? "#ff8080" : "#fff", "center");
   label(ctx, "さかなの元気", 72, 293, 12);
   drawBar(176, 290, 232, fishing.stamina / fishing.maxStamina, "#ff6a6a");
 

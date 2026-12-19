@@ -602,6 +602,8 @@ function openMenu() {
   options.splice(3, 0, { label: "博物館", action: function () { openMuseum(); } });
   if (afterUnlocked()) options.splice(3, 0, { label: "クリア後の遊び", action: function () { openAfter(); } });
   if (typeof homeUnlocked === "function" && homeUnlocked()) options.splice(1, 0, { label: "おうちに帰る", action: enterHome });
+  // むずかしさとタイミング(timing.js)
+  options.push(...timingSettings());
   // 電車と飛行機(vehicle.js)
   if (typeof openVehicle === "function") {
     options.push({ label: "電車に乗る", action: function () { openVehicle("train"); } });
@@ -624,7 +626,7 @@ const MENU_GROUPS = [
   { label: "ぼうけん ▶", items: ["別の世界へ", "電車に乗る", "飛行機に乗る", "おねがい", "博物館", "お楽しみ広場", "どうぶつ小屋", "次の周へ"] },
   { label: "仲間 ▶",     items: ["編成", "名前を変える", "称号"] },
   { label: "ずかん ▶",   items: ["ずかん", "さかなずかん", "墨絵ずかん"] },
-  { label: "せってい ▶", items: ["戦いの速さ", "記録する", "タイトルへ"] }
+  { label: "せってい ▶", items: ["戦いの速さ", "むずかしさ", "タイミング", "記録する", "タイトルへ"] }
 ];
 
 function groupMenu(options) {
@@ -643,6 +645,10 @@ function groupMenu(options) {
 function openSubMenu(title, list) {
   const back = function () { closeWindow(); openMenu(); };
   const options = list.map(function (option) {
+    // 切りかえる項目は、切りかえたあと、同じ画面のままにする
+    if (option.value) {
+      return { label: option.value(), action: function () { option.action(); openSubMenu(title, list); } };
+    }
     if (option.label.indexOf("戦いの速さ") !== 0) return option;
     // 速さは切りかえたあと、同じ画面のままにする
     return {
@@ -982,6 +988,7 @@ function updateStatus() {
 
 // 毎フレーム呼ばれて、画面をえがきなおす
 function frame(time) {
+  requestAnimationFrame(frame);  // 先に予約しておくと、えがく途中で失敗しても止まらない
   if (!game) {
     drawTitle(ctx, time);
   } else if (battle) {
@@ -1008,7 +1015,6 @@ function frame(time) {
     drawField(time);
   }
   drawTransition(ctx);
-  requestAnimationFrame(frame);
 }
 
 // 主人公が画面の真ん中にくるように、地図のどこを映すかを決める
@@ -1168,22 +1174,12 @@ function showTitle() {
       }
     });
   }
-  // おまけのゲームモード(arcade.js)
-  if (!window.GAME_MODE) {
-    options.push({ label: "つり大会", action: showTourney });
-    options.push({ label: "大将れんぞく勝負", action: showRush });
-    options.push({ label: "長編の物語 ▶", action: showLongStories });
-    options.push({ label: "ラムねっちん", action: function () { location.href = "ramune.html"; } });
-  }
-  // もう1つのゲームモードへ
-  options.push({
-    label: window.GAME_MODE ? "光晶伝説へ" : "戦国武将モード",
-    action: function () { location.href = window.GAME_MODE ? "index.html" : "sengoku.html"; }
-  });
-  // 鹿の物語と獣の物語は、本編をクリアすると出てくる
-  if (!window.GAME_MODE && mainStoryCleared()) {
-    options.push({ label: "鹿の物語", action: function () { location.href = "deer.html"; } });
-    options.push({ label: "獣の物語", action: function () { location.href = "kemono.html"; } });
+  if (window.GAME_MODE) {
+    options.push({ label: "光晶伝説へ", action: function () { location.href = "index.html"; } });
+  } else {
+    // ボタンが多くならないように、物語とミニゲームは、まとめておく
+    options.push({ label: "ほかの物語 ▶", action: showOtherStories });
+    options.push({ label: "ミニゲーム ▶", action: showMiniGames });
   }
   showWindow(window.GAME_MODE ? window.GAME_MODE.titleMessage : "冒険をはじめよう。", options);
 }
@@ -1201,13 +1197,36 @@ function mainStoryCleared() {
   return cleared;
 }
 
+// ほかの物語を選ぶ
+function showOtherStories() {
+  const go = function (page) { return function () { location.href = page; }; };
+  const options = [{ label: "戦国武将モード", action: go("sengoku.html") }];
+  // 鹿の物語と獣の物語は、本編をクリアすると出てくる
+  if (mainStoryCleared()) {
+    options.push({ label: "鹿の物語", action: go("deer.html") }, { label: "獣の物語", action: go("kemono.html") });
+  }
+  options.push({ label: "長編の物語 ▶", action: showLongStories });
+  options.push({ label: "もどる", action: showTitle });
+  showWindow("どの物語を遊ぶ？", options, showTitle);
+}
+
+// ミニゲームを選ぶ
+function showMiniGames() {
+  showWindow("どれで遊ぶ？", [
+    { label: "つり大会", action: showTourney },
+    { label: "大将れんぞく勝負", action: showRush },
+    { label: "ラムねっちん", action: function () { location.href = "ramune.html"; } },
+    { label: "もどる", action: showTitle }
+  ], showTitle);
+}
+
 // 長編の物語(long.html)を選ぶ
 function showLongStories() {
   const options = [["忍びの道", "ninja"], ["大海原の宝", "pirate"], ["おかしの国", "sweets"], ["星めぐりの旅", "star"], ["時の旅人", "time"]].map(function (story) {
     return { label: story[0], action: function () { location.href = "long.html?story=" + story[1]; } };
   });
-  options.push({ label: "もどる", action: showTitle });
-  showWindow("どの長編を遊ぶ？(どれも全10章)", options, showTitle);
+  options.push({ label: "もどる", action: showOtherStories });
+  showWindow("どの長編を遊ぶ？(どれも全10章)", options, showOtherStories);
 }
 
 function startNewGame() {

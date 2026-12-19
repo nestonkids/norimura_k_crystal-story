@@ -213,6 +213,22 @@ document.getElementById("start").onclick = function () {
   this.blur();
 };
 
+// 画面をなぞる(マウスなら押しながら動かす)と、その場所へ動く
+canvas.style.touchAction = "none";
+function follow(event) {
+  if (!playing || (event.type === "pointermove" && event.buttons === 0)) return;
+  const rect = canvas.getBoundingClientRect();
+  x = Math.max(30, Math.min(450, (event.clientX - rect.left) / rect.width * canvas.width));
+}
+canvas.addEventListener("pointerdown", follow);
+canvas.addEventListener("pointermove", follow);
+
+// 長押ししても、メニューや文字の選択が出ないようにする
+document.body.style.userSelect = "none";
+document.body.style.webkitUserSelect = "none";
+document.body.style.webkitTouchCallout = "none";
+document.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+
 // ----- くり返し -----
 let last = 0;
 function loop(time) {

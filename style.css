@@ -471,6 +471,12 @@ body.touch #side #full-button {
   min-height: 44px;
 }
 
+/* 長押しやタイミングの操作が、画面の移動に取られないようにする */
+body.touch.fighting #choices button,
+body.touch.fighting #side-menu button {
+  touch-action: none;
+}
+
 /* 戦いや釣りのときは、十字キーをかくす */
 body.touch.fighting #pad {
   visibility: hidden;

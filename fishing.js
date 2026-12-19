@@ -233,11 +233,10 @@ function setFishPhase(phase) {
 // ----- 難しさの調整(数を変えると、難しさが変わる) -----
 const BITE_TIME_RATE = 0.7;   // ヒットしてから引ける時間(小さいほど難しい)
 const NIBBLE_CHANCE = 0.6;    // ヒットの前に「ちょん」とフェイントする確率
-const RUSH_CHANCE = 0.4;      // 大あばれを予告する確率
 
 // さかなの強さ(めずらしいさかなほど、元気で力も強い)
-//   stamina=元気　power=糸の張りやすさ　turns=この回数でにげる
-//   surprise=予告なしで大あばれする確率　rank=絵の大きさ
+//   stamina=元気　power=糸の張りやすさ　turns=にげるまでの時間の長さ
+//   surprise=合図なしで大あばれしやすさ　rank=絵の大きさ
 function fishStrength(fish) {
   if (fish.super) return { stamina: 150, power: 1.3, turns: 32, surprise: 0.1, rank: 2 };
   if (fish.monster) return { stamina: 140, power: 1.25, turns: 30, surprise: 0.1, rank: 1.7 };
@@ -250,14 +249,15 @@ function fishStrength(fish) {
 async function startFishFight() {
   const fish = fishing.fish;
   const strength = fishStrength(fish);
+  const token = ++fishingToken;
   Object.assign(fishing, {
     stamina: strength.stamina,
     maxStamina: strength.stamina,
     power: strength.power,
-    tension: 30,      // 糸の張りぐあい(100で切れる)
-    rushing: false,   // さかなが力をためているか
-    slack: 0,         // 糸がゆるみきった回数
-    turnsLeft: strength.turns,  // のこりの回数
+    tension: 30,       // 糸の張りぐあい(100で切れる)
+    rushing: false,    // さかなが力をためているか
+    slackTime: 0,      // 糸がゆるみきっている時間(秒)
+    timeLeft: 20 + strength.turns,  // この秒数で、にげられる
     surprise: strength.surprise
   });
   setFishPhase("fight");
@@ -272,101 +272,136 @@ async function startFishFight() {
     intro = "池全体が、うなりを上げた……！！\n超・化け物があらわれた！\n" + fish.name + "との勝負だ！";
     playEffect("boom");
   }
-  await tell(intro + "\n元気を0にすれば勝ち。糸を張りすぎると切れるぞ。", 1500);
-  askFishCommand();
+  await tell(intro + "\nボタンを押している間、糸をまくよ。あばれたら、はなそう！", 1800);
+  if (token !== fishingToken) return;
+  runFishFight(token);
 }
 
-function askFishCommand() {
-  let text = "どうする？　(あと" + fishing.turnsLeft + "回で、にげられる)";
-  if (fishing.rushing) text = "さかなが力をためている！　次は大あばれするぞ！\n" + text;
-  showWindow(text, [
-    { label: "ひっぱる（強い・糸が張る）", action: function () { fishTurn("pull"); } },
-    { label: "まく（ふつう）", action: function () { fishTurn("reel"); } },
-    { label: "ゆるめる（糸を休ませる）", action: function () { fishTurn("loosen"); } },
+// ----- リアルタイムの勝負 -----
+// 「まく」を押している間は、さかなの元気がへるけれど、糸が張る。はなすと、糸が休まる。
+
+const REEL_DAMAGE = 17;     // まいているとき、1秒でへる元気
+const REEL_TENSION = 30;    // まいているとき、1秒で張る量
+const RUSH_TENSION = 90;    // あばれているときにまくと、1秒で張る量
+const LOOSE_TENSION = 42;   // はなしているとき、1秒でゆるむ量
+const SLACK_LIMIT = 3.5;    // ゆるみきったまま、この秒数で針が外れる
+
+let reeling = false;  // 「まく」を押しているか
+
+// 次に大あばれするまでの時間(ミリ秒)
+function nextRushTime(now) {
+  return now + 1500 + Math.random() * 2000;
+}
+
+function runFishFight(token) {
+  reeling = false;
+  showWindow("「まく」を押しっぱなしで巻く！(スペースキーでもOK)", [
+    { label: "まく（長押し）", action: function () {} },
     { label: "にがす", action: function () {
+      fishingToken++;
       setFishPhase("lost");
       fishResult(fishing.fish.name + "を、にがしてあげた。");
     } }
   ]);
+  choicesBox.firstChild.style.touchAction = "none";
+
+  let last = performance.now();
+  let rushAt = nextRushTime(last);  // 次にあばれる時刻
+  let popupTime = 0;
+  let shownState = "";
+
+  function step() {
+    if (token !== fishingToken || !fishing) return;
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    // あばれる少し前に「力をためる」合図を出す(たまに、合図なしで来る)
+    const rushNow = fishing.rushUntil > now;
+    if (!rushNow && !fishing.rushing && now >= rushAt - 700) {
+      if (Math.random() < fishing.surprise * 3) rushAt = now;
+      else {
+        fishing.rushing = true;
+        playEffect("warn");
+      }
+    }
+    if (!rushNow && now >= rushAt) {
+      fishing.rushing = false;
+      fishing.rushUntil = now + 1100;
+      fishing.shake = now + 500;
+      playEffect("hurt");
+      rushAt = nextRushTime(now + 1100);
+    }
+    const rush = fishing.rushUntil > now;
+
+    if (reeling) {
+      fishing.stamina = Math.max(0, fishing.stamina - REEL_DAMAGE * (rush ? 0.4 : 1) * dt);
+      fishing.tension += (rush ? RUSH_TENSION : REEL_TENSION) * fishing.power * dt;
+      popupTime += dt;
+      if (popupTime > 0.45) {
+        popupTime = 0;
+        fishing.hurtUntil = now + 200;
+        addFishPopup("まきまき！", "#fff");
+        playEffect("select");
+      }
+    } else {
+      fishing.tension -= LOOSE_TENSION * (rush ? 0.4 : 1) * dt;
+      fishing.stamina = Math.min(fishing.maxStamina, fishing.stamina + 3 * dt);
+    }
+    fishing.tension = Math.max(0, Math.min(100, fishing.tension));
+    fishing.slackTime = fishing.tension <= 0 ? fishing.slackTime + dt : 0;
+    fishing.timeLeft -= dt;
+
+    // いまの様子を、下の欄に出す
+    const state = rush ? "大あばれ中！　はなして！" : fishing.rushing ? "力をためている……！" :
+      fishing.slackTime > 1.5 ? "糸がゆるみすぎ！　まいて！" : "いまがチャンス！　まこう！";
+    if (state !== shownState) {
+      shownState = state;
+      messageBox.textContent = state;
+    }
+
+    if (fishing.stamina <= 0) return finishFishFight(true, "");
+    if (fishing.tension >= 100) return finishFishFight(false, "ブチッ！　糸が切れてしまった……\n(あばれたら、ボタンをはなそう)");
+    if (fishing.slackTime >= SLACK_LIMIT) return finishFishFight(false, "糸がゆるみすぎて、針が外れてしまった……");
+    if (fishing.timeLeft <= 0) return finishFishFight(false, "時間をかけすぎた！　さかなは、ふりきってにげてしまった。");
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
 }
 
-// 1回の行動と、さかなの反撃
-async function fishTurn(action) {
-  // 予告がなくても、急にあばれることがある
-  const surprised = !fishing.rushing && Math.random() < fishing.surprise;
-  const rush = fishing.rushing || surprised;
-  fishing.turnsLeft--;
-  const name = MEMBERS.hero.name;
-  const lines = [];
-  let damage = 0;
-  showWindow("", []);
-
-  if (surprised) lines.push("とつぜん、さかなが、あばれだした！");
-  if (action === "loosen") {
-    fishing.tension -= rush ? 12 : 28;
-    fishing.stamina = Math.min(fishing.maxStamina, fishing.stamina + 7);
-    addFishPopup("+7", "#8dff9a");
-    playEffect("select");
-    lines.push(name + "は糸をゆるめた。");
-  } else {
-    const strong = action === "pull";
-    damage = Math.round(strong ? 22 + Math.random() * 8 : 10 + Math.random() * 4);
-    const critical = Math.random() < 0.08;
-    if (critical) damage = Math.round(damage * 1.6);
-    fishing.stamina = Math.max(0, fishing.stamina - damage);
-    // あばれているときに引くと、糸が一気に張る
-    const pullTension = strong ? (rush ? 48 : 24) : (rush ? 30 : 9);
-    fishing.tension += Math.round((pullTension + 4) * fishing.power);
-    fishing.hurtUntil = performance.now() + 450;
-    addFishPopup(String(damage), critical ? "#ffe27a" : "#fff");
-    playEffect("hit");
-    lines.push(name + (strong ? "は、ぐいっとひっぱった！" : "は、糸をまいた。"));
-    if (critical) lines.push("会心の引き！");
-    lines.push("さかなの元気が " + damage + " へった。");
-  }
-
-  if (rush && fishing.stamina > 0) {
-    fishing.rushUntil = performance.now() + 800;
-    fishing.shake = performance.now() + 500;
-    playEffect("hurt");
-    lines.push("さかなが大あばれした！");
-  }
-  fishing.tension = Math.max(0, Math.min(100, fishing.tension));
-
-  await tell(lines.join("\n"), 900);
-
-  if (fishing.stamina <= 0) {
+function finishFishFight(won, message) {
+  fishingToken++;
+  reeling = false;
+  if (won) {
     catchFish();
     return;
   }
-  if (fishing.tension >= 100) {
-    setFishPhase("lost");
-    playEffect("lose");
-    fishResult("ブチッ！　糸が切れてしまった……\n(あばれる前は「ゆるめる」がおすすめ)");
-    return;
-  }
-  // 回数を使いきると、にげられる
-  if (fishing.turnsLeft <= 0) {
-    setFishPhase("lost");
-    playEffect("lose");
-    fishResult("時間をかけすぎた！　さかなは、ふりきってにげてしまった。\n(糸に余裕があるときは「ひっぱる」で攻めよう)");
-    return;
-  }
-  // 糸がゆるみきったまま2回つづくと、針が外れる
-  fishing.slack = fishing.tension <= 0 ? fishing.slack + 1 : 0;
-  if (fishing.slack >= 2) {
-    setFishPhase("lost");
-    playEffect("lose");
-    fishResult("糸がゆるみすぎて、針が外れてしまった……");
-    return;
-  }
-  if (fishing.slack === 1) await tell("糸がゆるみすぎている！　このままだと針が外れるぞ。", 1000);
-
-  // 次に大あばれするか決める(2回つづけては、あばれない)
-  fishing.rushing = !rush && Math.random() < RUSH_CHANCE;
-  if (fishing.rushing) playEffect("warn");
-  askFishCommand();
+  setFishPhase("lost");
+  playEffect("lose");
+  fishResult(message);
 }
+
+// ----- 「まく」の操作(下のボタン・横のボタン・画面・キー) -----
+function isFighting() {
+  return !!fishing && fishing.phase === "fight";
+}
+document.addEventListener("pointerdown", function (event) {
+  if (!isFighting()) return;
+  const button = event.target.closest("button");
+  if (event.target.id === "screen" || (button && button.textContent.indexOf("まく") === 0)) reeling = true;
+});
+for (const type of ["pointerup", "pointercancel", "blur"]) {
+  window.addEventListener(type, function () { reeling = false; });
+}
+document.addEventListener("keydown", function (event) {
+  if (isFighting() && [" ", "Enter", "z"].includes(event.key)) {
+    event.preventDefault();
+    reeling = true;
+  }
+});
+document.addEventListener("keyup", function (event) {
+  if ([" ", "Enter", "z"].includes(event.key)) reeling = false;
+});
 
 function addFishPopup(text, color) {
   fishing.popups.push({ text: text, color: color, start: performance.now() });

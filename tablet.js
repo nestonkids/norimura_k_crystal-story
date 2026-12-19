@@ -103,6 +103,11 @@ setInterval(function () {
   document.body.classList.toggle("fighting", !!fighting);
 }, 200);
 
+// 戦いや釣りで長押ししても、右クリックのメニューが出ないようにする
+document.addEventListener("contextmenu", function (event) {
+  if (document.body.classList.contains("fighting")) event.preventDefault();
+});
+
 // ----- 全画面ボタン -----
 
 const page = document.documentElement;
