@@ -743,6 +743,10 @@ seriousButton.addEventListener("click", function () {
 
 // 遊び方のボタンを出す / かくす(勝負中は「やめる」だけ)
 function showMenu(show) {
+  // 勝負中は、指で操作しやすい画面にする(duel-touch.css)
+  document.body.classList.toggle("playing", !show);
+  document.getElementById("duel").classList.toggle("two-players", mode === "two");
+  if (!show) window.scrollTo(0, 0);
   document.getElementById("menu").classList.toggle("hidden", !show);
   document.getElementById("quit").classList.toggle("hidden", show);
   // 名刀屋は、勝負していないときだけ

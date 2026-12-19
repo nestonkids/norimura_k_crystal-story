@@ -1,0 +1,74 @@
+/* ===== 侍の一騎打ち:タブレット・スマホ用(指で操作する端末だけ) ===== */
+
+/* 2回タップしても拡大しない */
+body.touch #duel button { touch-action: manipulation; }
+
+/* 選ぶ画面:ボタンを大きく。操作ボタンは、勝負が始まるまで出さない */
+body.touch #duel .row button,
+body.touch #shop button { min-height: 52px; font-size: 17px; padding: 8px 14px; }
+body.touch:not(.playing) .pads { display: none; }
+
+/* ----- 勝負中:画面いっぱいに使う ----- */
+/* --b は操作ボタン1つの大きさ */
+body.touch.playing { overflow: hidden; overscroll-behavior: none; }
+body.touch.playing #duel {
+  --b: clamp(60px, 21vw, 108px);
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 10; max-width: none; margin: 0; padding: 0;
+  background: #0c0814; touch-action: none;
+}
+body.touch.playing #duel p { display: none; }
+body.touch.playing #duel canvas { width: 100%; margin: 0 auto; border-radius: 0; }
+body.touch.playing #duel .row { margin: 0; }
+body.touch.playing #quit {
+  position: absolute; top: calc(66.7vw + 8px); left: 50%; transform: translateX(-50%);
+  min-height: 44px; font-size: 15px; z-index: 2;
+}
+body.touch.playing .pads { display: block; margin: 0; }
+body.touch.playing .pad { display: block; margin: 0; max-width: none; }
+body.touch.playing .pad.hidden { display: none; }
+body.touch.playing .pad span { display: none; }
+
+/* ボタンの場所:下の左右のすみ */
+body.touch.playing .pad button {
+  position: absolute; width: var(--b); height: var(--b); min-height: 0; margin: 0; padding: 0;
+  font-size: calc(var(--b) * 0.24); border-radius: 18px; z-index: 2;
+}
+body.touch.playing .pad button.pressed { background: #7a70d8; transform: scale(0.94); }
+
+/* ひとりで:左手で動く、右手で切る */
+body.touch.playing #pad0 [data-key="left"]   { left: 8px;  bottom: 14px; }
+body.touch.playing #pad0 [data-key="right"]  { left: calc(var(--b) + 16px); bottom: 14px; }
+body.touch.playing #pad0 [data-key="attack"] { right: 8px; bottom: 14px; }
+body.touch.playing #pad0 [data-key="guard"]  { right: calc(var(--b) + 16px); bottom: 14px; }
+body.touch.playing #pad0 [data-key="ougi"]   { right: 8px; bottom: calc(var(--b) + 22px); width: calc(var(--b) * 2 + 8px); height: calc(var(--b) * 0.6); }
+
+/* ふたりで:左半分が赤、右半分が青。下から 奥義の上に、動く・切る の順 */
+body.touch.playing #duel.two-players { --b: clamp(56px, 20vw, 96px); }
+body.touch.playing .two-players .pad button { height: calc(var(--b) * 0.85); }
+body.touch.playing .two-players .pad:is(#pad0, #pad1) [data-key="left"]  { bottom: calc(var(--b) * 0.85 + 22px); }
+body.touch.playing .two-players .pad:is(#pad0, #pad1) [data-key="right"] { bottom: calc(var(--b) * 0.85 + 22px); }
+body.touch.playing .two-players .pad:is(#pad0, #pad1) [data-key="guard"],
+body.touch.playing .two-players .pad:is(#pad0, #pad1) [data-key="attack"] { bottom: 14px; }
+body.touch.playing .two-players .pad:is(#pad0, #pad1) [data-key="ougi"]  { bottom: calc(var(--b) * 1.7 + 30px); width: calc(var(--b) * 2 + 8px); height: calc(var(--b) * 0.55); }
+body.touch.playing .two-players #pad0 [data-key="left"],
+body.touch.playing .two-players #pad0 [data-key="guard"],
+body.touch.playing .two-players #pad0 [data-key="ougi"]   { left: 8px; right: auto; }
+body.touch.playing .two-players #pad0 [data-key="right"],
+body.touch.playing .two-players #pad0 [data-key="attack"] { left: calc(var(--b) + 16px); right: auto; }
+body.touch.playing .two-players #pad1 [data-key="right"],
+body.touch.playing .two-players #pad1 [data-key="guard"],
+body.touch.playing .two-players #pad1 [data-key="ougi"]   { right: 8px; }
+body.touch.playing .two-players #pad1 [data-key="left"],
+body.touch.playing .two-players #pad1 [data-key="attack"] { right: calc(var(--b) + 16px); }
+
+/* ----- 横向き:まんなかに画面、左右にボタン ----- */
+@media (orientation: landscape) {
+  body.touch.playing #duel,
+  body.touch.playing #duel.two-players { --b: clamp(52px, 9vw, 108px); }
+  body.touch.playing #duel canvas {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(calc(100vw - var(--b) * 4 - 56px), 150vh);
+  }
+  body.touch.playing #quit { top: 8px; left: 8px; transform: none; }
+}
