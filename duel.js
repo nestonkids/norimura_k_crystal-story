@@ -110,6 +110,36 @@ function addKi(f, amount) {
   f.ki = Math.min(100, f.ki + amount);
 }
 
+// ----- どの型が出るか -----
+// 押している方向(1=前 / -1=後ろ / 0=なし)
+function direction(f) {
+  return ((f.keys.right ? 1 : 0) - (f.keys.left ? 1 : 0)) * f.face;
+}
+
+// 続けて切るとき:前か後ろを押していると、別の型になる
+const BRANCH = [
+  { "1": "kiriage", "-1": "suisha" },        // 2太刀目
+  { "1": "kabutowari", "-1": "tsukikage" }   // 3太刀目
+];
+function nextForm(f) {
+  return BRANCH[f.chain][direction(f)] || CHAINS[f.opener][f.chain];
+}
+
+// 最初の一太刀
+function openerFor(f, foe) {
+  const way = direction(f);
+  if (foe.state === "stun" && foe.stunBy === "parry") return "ryubi";    // はじいた相手に
+  if (foe.state === "stun" && foe.stunBy === "lock") return "kuzushi";   // 押し勝った相手に
+  if (f.gonosen > 0) return "gonosen";                                   // 見切ったすぐあと
+  if (f.guardTime > 0) {                                                 // ふせぎながら
+    if (way === 1) return "kagenuki";
+    if (way === -1) return "makiuchi";
+    return f.guardTime >= KASUMI_TIME ? "kasumi" : "nuki";
+  }
+  if (foe.state === "stun") return "issen";
+  return way === 1 ? "tsuki" : way === -1 ? "dou" : "kesa";
+}
+
 // 型を出し始める
 function startAttack(f, form) {
   f.form = form;
@@ -176,7 +206,7 @@ function start(newMode) {
 // 一本のあと、もとの位置にもどる
 function resetPlaces() {
   fighters.forEach(function (f, i) {
-    Object.assign(f, { x: i === 0 ? 150 : 330, state: "ready", timer: 0, guardTime: 0, poise: poiseMax(f), chain: 0, queued: false, moving: false, hasty: false, trail: [] });
+    Object.assign(f, { x: i === 0 ? 150 : 330, state: "ready", timer: 0, guardTime: 0, gonosen: 0, poise: poiseMax(f), chain: 0, queued: false, moving: false, hasty: false, trail: [] });
   });
 }
 
@@ -194,18 +224,29 @@ function think(cpu, foe, dt) {
   const level = style();
   const brain = cpu.brain;
   const distance = Math.abs(cpu.x - foe.x);
+  const near = REACH + cpu.sword.reach;                  // 自分の刀がとどく長さ
+  const kasumiReach = FORMS.kasumi.reach + cpu.sword.reach;
   cpu.keys = { left: false, right: false, guard: false, attack: false, ougi: false };
 
   // 強いほど、型を続けて出す
   if (cpu.state === "windup") {
-    if (cpu.willChain === undefined) cpu.willChain = Math.random() < level.chain;
+    if (cpu.willChain === undefined) {
+      cpu.willChain = Math.random() < level.chain;
+      cpu.branch = [0, 0, 1, -1][Math.floor(Math.random() * 4)];  // 前・後ろ・そのまま
+    }
     if (cpu.willChain) cpu.keys.attack = true;
+    return;
+  }
+
+  // 次の型を予約しているときは、選んだ方向を押しておく
+  if (cpu.state === "recover" && cpu.queued) {
+    if (cpu.branch) cpu.keys[cpu.branch * cpu.face > 0 ? "right" : "left"] = true;
     return;
   }
 
   // 相手の奥義には:近ければ先に切る。そうでなければ、下がるか、直前にはじく
   if (foe.state === "windup" && foe.form === "ougi") {
-    if (distance <= REACH) cpu.keys.attack = true;
+    if (distance <= near) cpu.keys.attack = true;
     else if (foe.timer < 0.12 && Math.random() < level.guard) cpu.keys.guard = true;
     else if (level.guard > 0.5) cpu.keys.right = true;
     return;
@@ -226,7 +267,7 @@ function think(cpu, foe, dt) {
     if (brain.wantGuard && brain.seen >= level.react) {
       cpu.keys.guard = true;
       // 空ぶりしそうな遠さなら、抜き胴で返す
-      if (cpu.guardTime > 0 && distance <= FORMS.nuki.reach && foe.form === "karatake" && Math.random() < level.punish * 0.2) cpu.keys.attack = true;
+      if (cpu.guardTime > 0 && distance <= FORMS.nuki.reach + cpu.sword.reach && foe.form === "karatake" && Math.random() < level.punish * 0.2) cpu.keys.attack = true;
       return;
     }
     if (!brain.wantGuard && brain.wantDodge) cpu.keys.right = true;  // ときどき、下がってよける
@@ -238,12 +279,12 @@ function think(cpu, foe, dt) {
   const open = foe.state === "stun" || foe.state === "recover";
   if (level.kasumi > 0) {
     // 霞斬りがとどくぎりぎりの所で、ときどき構える
-    if (!(brain.kasumi > 0) && !open && distance > 88 && distance <= FORMS.kasumi.reach - 4 && Math.random() < dt * level.kasumi) brain.kasumi = 1.2;
+    if (!(brain.kasumi > 0) && !open && distance > 88 && distance <= kasumiReach - 4 && Math.random() < dt * level.kasumi) brain.kasumi = 1.2;
     if (brain.kasumi > 0) {
       brain.kasumi -= dt;
       cpu.keys.guard = true;
       // 構えが決まって、相手がとどく所に来たら、霞斬り
-      if (cpu.guardTime >= KASUMI_TIME && distance <= FORMS.kasumi.reach - 4) {
+      if (cpu.guardTime >= KASUMI_TIME && distance <= kasumiReach - 4) {
         cpu.keys.attack = true;
         brain.kasumi = 0;
       }
@@ -254,25 +295,25 @@ function think(cpu, foe, dt) {
   if (!open) brain.punish = null;
   else if (brain.punish === null || brain.punish === undefined) brain.punish = Math.random() < level.punish;
   if (open && brain.punish) {
-    if (distance < REACH) cpu.keys.attack = true;  // すきを、ねらう
+    if (distance < near) cpu.keys.attack = true;  // すきを、ねらう
     else cpu.keys.left = true;
     return;
   }
   if (brain.think <= 0) {
-    if (distance < REACH - 6) {
+    if (distance < near - 6) {
       cpu.keys.attack = true;
       brain.think = level.wait * (0.6 + Math.random());
       brain.step = Math.random() < 0.5 ? 1 : -1;
-    } else if (distance < FORMS.tsuki.reach - 4 && Math.random() < level.tsuki) {
+    } else if (distance < FORMS.tsuki.reach + cpu.sword.reach - 4 && Math.random() < level.tsuki) {
       cpu.keys.left = true;    // 少し遠くから、突き
       cpu.keys.attack = true;
       brain.think = level.wait;
     } else {
       cpu.keys.left = true;
     }
-  } else if (distance > REACH + 24) {
+  } else if (distance > near + 24) {
     cpu.keys.left = true;
-  } else if (distance < REACH) {
+  } else if (distance < near) {
     cpu.keys[brain.step > 0 ? "right" : "left"] = true;  // 間合いをはかる
   }
 }
@@ -313,6 +354,7 @@ function waitStart(dt) {
     f.keys.ougi = false;
     if (hasty[i]) {
       f.state = "stun";
+      f.stunBy = "break";
       f.timer = 0.7;
     }
   });
@@ -362,6 +404,7 @@ function pushLock(dt) {
   if (difference !== 0) {
     const loser = fighters[difference > 0 ? 1 : 0];
     loser.state = "stun";
+    loser.stunBy = "lock";
     loser.timer = 0.8;
     message = shortName(difference > 0 ? 0 : 1) + "が、押し勝った！";
     addKi(fighters[difference > 0 ? 0 : 1], KI.lock);
@@ -458,6 +501,7 @@ function update(dt) {
     const foe = fighters[1 - i];
     if (!serious) f.poise = Math.min(poiseMax(f), f.poise + dt / 3);  // 真剣勝負では、もどらない
     if (f.form !== "ougi" || f.state === "ready") addKi(f, KI.second * dt);
+    f.gonosen = Math.max(0, (f.gonosen || 0) - dt);
     // 切っている間に、もう一度押すと、次の型を予約する
     if ((f.state === "windup" || f.state === "recover") && f.keys.attack) {
       f.queued = true;
@@ -468,7 +512,7 @@ function update(dt) {
       f.timer -= dt;
       if (f.state === "stun") f.queued = false;
       if (f.state === "recover" && f.queued && f.chain < CHAINS[f.opener].length && f.timer <= FORMS[f.form].recover * f.sword.recover - 0.14) {
-        startAttack(f, CHAINS[f.opener][f.chain]);
+        startAttack(f, nextForm(f));
         f.chain++;
       } else if (f.timer <= 0) {
         f.state = "ready";
@@ -500,7 +544,8 @@ function update(dt) {
     // ふせぎながら「きる」と、抜き胴
     if (f.guardTime > 0 && f.keys.attack) {
       f.keys.attack = false;
-      f.opener = f.guardTime >= KASUMI_TIME ? "kasumi" : "nuki";
+      f.opener = openerFor(f, foe);
+      f.gonosen = 0;
       f.guardTime = 0;
       startAttack(f, f.opener);
       return;
@@ -522,8 +567,9 @@ function update(dt) {
     f.x = x;
     if (f.keys.attack) {
       f.keys.attack = false;
-      // よろけた相手=居合一閃、前に進みながら=突き、下がりながら=引き胴、止まって=袈裟斬り
-      f.opener = foe.state === "stun" ? "issen" : move === f.face ? "tsuki" : move === -f.face ? "dou" : "kesa";
+      // 出し方で型が変わる(openerFor)
+      f.opener = openerFor(f, foe);
+      f.gonosen = 0;
       startAttack(f, f.opener);
     }
   });
@@ -552,7 +598,7 @@ function strike() {
     SOUND.slash();
     if (f.form !== "ougi") addKi(f, KI.swing);
     // 突きは、ふみこむ。引き胴は、切ってから、さっと下がる
-    if (f.form === "dou") f.x = Math.max(40, Math.min(440, f.x - f.face * 34));
+    if (f.form === "dou" || f.form === "suisha" || f.form === "tsukikage") f.x = Math.max(40, Math.min(440, f.x - f.face * 34));
     dust(f.x);
     if (distance > reach) {
       // ぎりぎりで下がってかわすと「見切り」。相手のすきが長くなる
@@ -562,6 +608,7 @@ function strike() {
         slow = 0.45;
         message = "見切った！";
         addKi(foe, KI.mikiri);
+        foe.gonosen = 0.6;
         if (foe.side === 0) stats.mikiri++;
         callTime = 0.5;
       }
@@ -577,6 +624,7 @@ function strike() {
     }
     if (foe.guardTime <= PARRY_TIME * foe.sword.parry) {
       f.state = "stun";
+      f.stunBy = "parry";
       f.timer = 0.9;
       addKi(foe, KI.parry);
       if (foe.side === 0) stats.parry++;
@@ -599,6 +647,7 @@ function strike() {
       foe.x = Math.max(40, Math.min(440, foe.x - foe.face * 14));
       if (foe.poise < 1) {
         foe.state = "stun";
+        foe.stunBy = "break";
         foe.timer = 1;
         foe.poise = poiseMax(foe);
         SOUND.drum();
@@ -618,6 +667,7 @@ function givePoint(i) {
   if (f.form !== "ougi") addKi(f, KI.point);
   addKi(foe, KI.lost);  // とられたほうは、たくさんたまる
   foe.state = "stun";
+  foe.stunBy = "hit";
   foe.timer = 2;
   SOUND.hit();
   // 型ごとの演出と音
@@ -632,6 +682,7 @@ function givePoint(i) {
     hitStop = 0.6;
     setWind(false);
     message = (serious ? "勝負あり！　" : "") + (mode === "rush" ? name : name + "の侍") + "の勝ち！";
+    payKoban();
     endMatch();
   } else {
     hitStop = 0.25;
@@ -694,6 +745,8 @@ seriousButton.addEventListener("click", function () {
 function showMenu(show) {
   document.getElementById("menu").classList.toggle("hidden", !show);
   document.getElementById("quit").classList.toggle("hidden", show);
+  // 名刀屋は、勝負していないときだけ
+  document.getElementById("armory").classList.toggle("hidden", !show);
   document.getElementById("next").classList.toggle("hidden", !show || mode !== "rush" || winner === null);
 }
 

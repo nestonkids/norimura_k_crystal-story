@@ -15,7 +15,10 @@
     .pad span { grid-column: 1 / 3; }
     .pad .ougi { grid-column: 1 / 3; min-height: 48px; opacity: 0.45; }
     .pad .ougi.full { opacity: 1; background: #c77d16; border-color: #ffe27a; }
-    #duel button.hidden, .hidden { display: none; }
+    #shop .item { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; padding: 6px 10px; background: rgba(0,0,0,0.35); border-radius: 8px; text-align: left; }
+    #shop button { flex: none; min-width: 9em; }
+    #shop button:disabled { opacity: 0.45; }
+    #duel button.hidden, #shop.hidden, .hidden { display: none; }
     /* 全画面のとき */
     #duel:fullscreen { max-width: none; overflow: auto; padding: 8px; background: #0c0814; }
     #duel:fullscreen canvas { width: min(100%, 105vh); margin: 0 auto; }
@@ -41,10 +44,13 @@
       <button id="quit" class="hidden">やめる</button>
     </div>
 
-    <!-- 名刀えらび -->
-    <div class="row">
-      <button id="sword0"></button>
-      <button id="sword1"></button>
+    <!-- 名刀屋 -->
+    <div id="armory">
+      <div class="row">
+        <button id="shopopen"></button>
+        <button id="sword1"></button>
+      </div>
+      <div id="shop" class="hidden"></div>
     </div>
 
     <!-- 指で操作するボタン(左が1人目、右が2人目) -->
@@ -67,15 +73,19 @@
     当たる直前に「ふせぐ」と、はじき返して相手がよろける。ふせぎ続けると、構えがくずれる。<br>
     同時に切ると「つばぜり合い」、「きる」を連打して押し勝とう。ぎりぎりで下がると「見切り」。<br>
     真剣勝負は、「勝負！」の前にあわてて「きる」を押すと、すきができる。<br>
-    <b>名刀</b>：刀のボタンを押すと持ちかえる(次の勝負から)。青の刀は、ふたりで対戦のとき使う。<br>
-    <b>勝ち抜き戦</b>：戦い方の違う5人に、2本先取で挑む。<br>
+    <b>名刀屋</b>：勝つと小判がもらえて、名刀を買える。コンピュータの刀は、勝負ごとにランダム。<br>
+    <b>勝ち抜き戦</b>：戦い方の違う剣士に、2本先取で次々に挑む。相手は何人でも現れて、だんだん強くなる。10人ごとに戦国武将が現れる(勝つと小判＋300)。<br>
     <b>奥義</b>：戦っていると気合がたまる(はじき・見切り・打ち合いで、もっと早く)。満タンで「奥義」(H / ; キー)。ふつうにはふせげないが、構えている間に切るか、直前にはじくか、下がれば止められる。<br>
-    <b>殺陣の型</b><br>
+    <b>殺陣の型(全21)</b><br>
     止まって「きる」：袈裟斬り → 逆袈裟 → 唐竹割り<br>
     前に進みながら：突き → 二段突き → 三段突き<br>
     下がりながら：引き胴 → 横一文字 → 燕返し<br>
-    ふせぎながら「きる」：抜き胴　　よろけた相手に「きる」：居合一閃<br>
-    「ふせぐ」を長く押す：霞の構え　→「きる」で霞斬り(速くて遠くまでとどき、体がかすんで見えにくい)<br>
+    続けて切るとき前を押すと：2太刀目が切り上げ、3太刀目が兜割り<br>
+    続けて切るとき後ろを押すと：2太刀目が水車斬り、3太刀目が月影<br>
+    ふせぎながら「きる」：抜き胴　　前も押す：影抜き　　後ろも押す：巻き打ち<br>
+    「ふせぐ」を長く押す：霞の構え　→「きる」で霞斬り<br>
+    はじいた相手に：龍尾返し　　押し勝った相手に：崩し打ち<br>
+    見切ったすぐあと：後の先　　構えがくずれた相手に：居合一閃<br>
     (→ は、続けて「きる」を押すと出る)<br>
     キー： 赤 = A・D で動く / F きる / G ふせぐ　　青 = ←→ で動く / K きる / L ふせぐ<br>
     <a href="index.html" style="color:#9cf">光晶伝説のタイトルへもどる</a></p>
@@ -84,7 +94,9 @@
   <script src="duelart.js"></script>
   <script src="duelcuts.js"></script>
   <script src="duel.js"></script>
+  <script src="duelkata.js"></script>
   <script src="duelrush.js"></script>
+  <script src="duelbusho.js"></script>
   <script src="duelsword.js"></script>
 </body>
 </html>

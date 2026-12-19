@@ -157,6 +157,30 @@ function drawFront(time) {
 }
 
 // ----- 侍 -----
+// 武将の兜(x, y は頭のまんなか、face は向き)
+function drawHelmet(helmet, x, y, face, color) {
+  const main = color(helmet.color);
+  const gold = color("#f0c030");
+  const p = function (points) {  // 頭からの位置で点をならべる(前が+)
+    return points.map(function (v, i) { return i % 2 === 0 ? x + v * face : y + v; });
+  };
+  if (helmet.crest === "hood") {
+    // 白い頭巾
+    fill(main, p([-15, 8, -16, -8, -8, -17, 4, -17, 13, -8, 3, -6, -5, 0, -6, 12]));
+    return;
+  }
+  // 鉢(丸い部分)と、首を守る板
+  fill(main, p([-14, -4, -12, -13, -5, -19, 4, -19, 11, -13, 14, -4]));
+  fill(main, p([-13, -5, -20, 8, -10, 6, -7, -4]));
+  line(gold, 2, p([-13, -5, 15, -5]));
+  if (helmet.crest === "moon") line(gold, 4, p([-14, -30, -4, -20, 6, -18, 16, -22, 22, -34]));
+  if (helmet.crest === "horns") { line(gold, 3, p([2, -18, -8, -34])); line(gold, 3, p([6, -18, 16, -34])); }
+  if (helmet.crest === "antler") { line(gold, 3, p([2, -18, -6, -28, -16, -34])); line(gold, 2.5, p([-6, -28, -4, -38])); line(gold, 3, p([7, -18, 14, -28, 24, -34])); line(gold, 2.5, p([14, -28, 12, -38])); }
+  if (helmet.crest === "plate") fill(gold, p([1, -17, 4, -31, 13, -31, 11, -16]));
+  if (helmet.crest === "sun") for (let i = 0; i < 7; i++) { const a = Math.PI * (0.12 + i * 0.127); line(gold, 2, p([Math.cos(a) * 14, -6 - Math.sin(a) * 14, Math.cos(a) * 30, -6 - Math.sin(a) * 30])); }
+  if (helmet.crest === "mane") { for (let i = 0; i < 6; i++) line(color("#f8f4ec"), 4, p([-4 - i, -17 + i * 2, -18 - i * 2, -16 + i * 6])); line(gold, 3, p([2, -18, -4, -30])); line(gold, 3, p([7, -18, 15, -30])); }
+}
+
 function drawFighter(f, time, dark) {
   const d = f.face;
   const b = f.body || POSES.stance;
@@ -194,9 +218,10 @@ function drawFighter(f, time, dark) {
   circle(color("#f2c896"), X(head.x), Y(head.y), 12);
   circle(color("#221a26"), X(head.x - 3), Y(head.y - 7), 10.5);
   line(color("#221a26"), 6, [X(head.x - 8), Y(head.y - 14), X(head.x + 3), Y(head.y - 19)]);
-  line(color(f.color), 3.5, [X(head.x - 11), Y(head.y - 5), X(head.x + 11), Y(head.y - 5)]);
+  if (!f.helmet) line(color(f.color), 3.5, [X(head.x - 11), Y(head.y - 5), X(head.x + 11), Y(head.y - 5)]);
+  if (f.helmet) drawHelmet(f.helmet, X(head.x), Y(head.y), f.face, color);
   const flutter = Math.sin(time * 9 + f.side) * 4;
-  line(color(f.color), 2.5, [X(head.x - 11), Y(head.y - 5), X(head.x - 23), Y(head.y - 3 + flutter), X(head.x - 33), Y(head.y + flutter * 1.6)]);
+  if (!f.helmet) line(color(f.color), 2.5, [X(head.x - 11), Y(head.y - 5), X(head.x - 23), Y(head.y - 3 + flutter), X(head.x - 33), Y(head.y + flutter * 1.6)]);
   if (!dark) {
     // 目とまゆ(よろけたら、目をつぶる)
     if (f.state === "stun" || (winner !== null && f.side !== winner)) {
@@ -364,6 +389,7 @@ function drawHud(time) {
   // 勝負のふりかえり
   if (winner !== null && endTime > 1.4) {
     text("はじき " + stats.parry + "　見切り " + stats.mikiri + "　奥義 " + stats.ougi, 240, 166, 17, "#ffffff");
+    if (lastReward > 0) text("小判 ＋" + lastReward, 240, 190, 18, "#ffe27a");
   }
 
   // つばぜり合いのメーター
